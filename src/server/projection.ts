@@ -211,7 +211,12 @@ export async function readProjection(db: Sql, ctx: SessionContext, incidentId: s
   const affected = new Set(focus?.affected ?? []);
   return {
     ...base,
-    plan: { recommended: result.recommended, rejections: result.rejections, choices },
+    // Only the manager, who approves, sees why an option is rejected. The crew sees which options
+    // fit, never whether a private limit was the reason (D14).
+    plan:
+      role === "manager"
+        ? { recommended: result.recommended, rejections: result.rejections, choices }
+        : { recommended: result.recommended, rejections: {}, choices: choices.map((choice) => ({ ...choice, reason: choice.feasible ? "" : "Not usable yet" })) },
     building: {
       floors: Math.max(...directory.units.map((unit) => unit.floor)),
       positions: [...new Set(directory.units.map((unit) => unit.position))].sort(),

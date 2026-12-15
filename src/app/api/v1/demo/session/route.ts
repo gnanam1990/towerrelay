@@ -1,7 +1,7 @@
 import { appDb } from "@/server/app";
 import { readEnv, requireDemoMode } from "@/server/env";
 import { AppError } from "@/server/errors";
-import { appOrigin, errorResponse, json, readJson } from "@/server/http";
+import { appOrigin, clientKey, errorResponse, json, readJson, requireSameOrigin, throttle } from "@/server/http";
 import { demoSeat, seatSchema, slotForRole } from "@/server/seats";
 import { HARBOR } from "@/server/seed";
 
@@ -11,8 +11,8 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
   try {
     requireDemoMode(readEnv(), "Demo seats");
-    const origin = request.headers.get("origin");
-    if (origin !== new URL(request.url).origin && origin !== appOrigin()) throw new AppError("csrf", "This request did not come from TowerRelay.");
+    requireSameOrigin(request, appOrigin());
+    throttle(clientKey(request, "seat"), 20);
     const parsed = seatSchema.safeParse(await readJson(request));
     if (!parsed.success) throw new AppError("bad_request", "Choose manager, crew or a home.");
     const db = await appDb();

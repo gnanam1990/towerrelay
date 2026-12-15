@@ -2,7 +2,7 @@ import { z } from "zod/v4";
 import { issueInvite, redeemInvite, type Membership } from "./auth";
 import type { Sql } from "./db";
 import { AppError, notFound } from "./errors";
-import { CSRF_COOKIE, SESSION_TTL_SECONDS, SLOTS, cookieAttributes, newCsrfToken, sessionCookie, type Slot } from "./http";
+import { CSRF_COOKIE, SESSION_TTL_SECONDS, SLOTS, cookieAttributes, newCsrfToken, readCookie, sessionCookie, type Slot } from "./http";
 import { HARBOR } from "./seed";
 
 export const seatSchema = z
@@ -44,7 +44,7 @@ export async function openSeat(db: Sql, request: Request, token: string, expecte
   if (expectedSlot && expectedSlot !== slot) throw new AppError("invite_invalid", "This link is for another seat.");
   const headers = new Headers();
   headers.append("Set-Cookie", `${sessionCookie(slot)}=${sessionToken}; ${cookieAttributes(request, { httpOnly: true, maxAge: SESSION_TTL_SECONDS })}`);
-  if (!(request.headers.get("cookie") ?? "").includes(`${CSRF_COOKIE}=`)) {
+  if (!readCookie(request, CSRF_COOKIE)) {
     headers.append("Set-Cookie", `${CSRF_COOKIE}=${newCsrfToken()}; ${cookieAttributes(request, { httpOnly: false, maxAge: SESSION_TTL_SECONDS })}`);
   }
   return { membership, headers };

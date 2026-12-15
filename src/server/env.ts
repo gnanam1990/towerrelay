@@ -54,7 +54,7 @@ export function validateEnv(raw: RawEnv): string[] {
       problems.push(`${name} looks like a secret but is exposed to the browser by its NEXT_PUBLIC_ prefix`);
     }
   }
-  const mode = raw.APP_MODE ?? "demo";
+  const mode = raw.APP_MODE ?? "production";
   if (mode !== "demo" && mode !== "production") problems.push("APP_MODE must be demo or production");
   if (mode === "production" && flag(raw.DEMO_RESET_ENABLED, false)) {
     problems.push("DEMO_RESET_ENABLED must be false when APP_MODE is production");
@@ -76,10 +76,10 @@ export function validateEnv(raw: RawEnv): string[] {
 export function readEnv(raw: RawEnv = process.env): AppEnv {
   const problems = validateEnv(raw);
   if (problems.length > 0) throw new EnvError(problems);
-  const appMode = (raw.APP_MODE ?? "demo") as AppMode;
+  const appMode = (raw.APP_MODE ?? "production") as AppMode;
   return {
     appMode,
-    demoResetEnabled: appMode === "demo" && flag(raw.DEMO_RESET_ENABLED, true),
+    demoResetEnabled: appMode === "demo" && flag(raw.DEMO_RESET_ENABLED, false),
     generationMode: (raw.GENERATION_MODE ?? "replay") as GenerationMode,
     hasModelKey: Boolean(raw.THESYS_API_KEY),
     modelBaseUrl: raw.MODEL_BASE_URL || "https://api.thesys.dev/v1",

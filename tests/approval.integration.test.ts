@@ -137,6 +137,23 @@ describe("coordination", () => {
     expect(seen).toEqual([body.expectedRevision + 1]);
   });
 
+  it("hides rejection reasons from the crew so limits cannot be probed", async () => {
+    await run(home("5B"), { kind: "limit", expectedRevision: await revision(), minutes: 60 });
+    const view = await readProjection(db, crew(), HARBOR.incidentId);
+    expect(view.plan.rejections).toEqual({});
+    expect(JSON.stringify(view.plan.choices)).not.toMatch(/limit/i);
+    const managerView = await readProjection(db, manager(), HARBOR.incidentId);
+    expect(managerView.plan.rejections).toMatchObject({ cap_exceeded: 2 });
+  });
+
+  it("caps the number of options a crew can register on one case", async () => {
+    const late = fixtureOptionInput(fixtureOption("LATE"));
+    for (let index = 0; index < 3; index++) {
+      await run(crew(), { kind: "option", expectedRevision: await revision(), option: { ...late, id: `PROBE${index}`, entries: [] } });
+    }
+    await expect(run(crew(), { kind: "option", expectedRevision: await revision(), option: { ...late, id: "PROBE9", entries: [] } })).rejects.toMatchObject({ status: 409 });
+  });
+
   it("projects only the resident's own home", async () => {
     await run(home("5B"), { kind: "limit", expectedRevision: await revision(), minutes: 60 });
     const own = await readProjection(db, home("5B"), HARBOR.incidentId);

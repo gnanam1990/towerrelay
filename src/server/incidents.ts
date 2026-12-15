@@ -269,6 +269,12 @@ export function validateWindows(windows: readonly Window[]): void {
   }
 }
 
+/**
+ * Each option is one feasibility answer about private limits, so the number of options per case
+ * is capped to bound how much a crew could learn by probing (D14).
+ */
+export const MAX_OPTIONS_PER_INCIDENT = 6;
+
 /** Registers an immutable, technician-attributed option against the incident's frozen map. */
 export async function registerOption(db: Sql, ctx: SessionContext, incidentId: string, input: OptionInput): Promise<WorkOption> {
   const incident = await loadIncident(db, incidentId);
@@ -288,6 +294,9 @@ export async function registerOption(db: Sql, ctx: SessionContext, incidentId: s
     if (!ID_PATTERN.test(entry.grantRef)) throw badRequest("Invalid grant reference.");
     if (!affected.includes(entry.unitCode)) throw badRequest("Entry is required only for affected units.");
     if (!starts.has(entry.start)) throw badRequest("Entry must start with a window.");
+  }
+  if (incident.options.length >= MAX_OPTIONS_PER_INCIDENT) {
+    throw new AppError("invalid_transition", `A case holds at most ${MAX_OPTIONS_PER_INCIDENT} options. Ask the manager to review the existing ones.`, incident.revision);
   }
   if (incident.options.some((option) => option.id === input.id)) {
     throw new AppError("invalid_transition", "Options are immutable. Register a revised option under a new id.", incident.revision);

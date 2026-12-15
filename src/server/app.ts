@@ -27,12 +27,22 @@ export async function appDb(): Promise<PGlite> {
 }
 
 /** Drops and recreates the demo sandbox. Refuses outside demo mode or when reset is disabled. */
+const RESET_KEY = Symbol.for("towerrelay.reset");
+type ResetHolder = { [RESET_KEY]?: Promise<void> };
+
 export async function resetSandbox(): Promise<void> {
   const env = readEnv();
   requireDemoReset(env);
-  const db = await getDb(env.pgliteDataDir);
-  await db.exec("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
-  await migrate(db);
-  await seedHarbor(db);
-  (globalThis as SeedHolder)[SEED_KEY] = Promise.resolve();
+  const holder = globalThis as ResetHolder;
+  // Concurrent resets share one run so a drop never interleaves with seeding.
+  holder[RESET_KEY] ??= (async () => {
+    const db = await getDb(env.pgliteDataDir);
+    await db.exec("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
+    await migrate(db);
+    await seedHarbor(db);
+    (globalThis as SeedHolder)[SEED_KEY] = Promise.resolve();
+  })().finally(() => {
+    delete holder[RESET_KEY];
+  });
+  return holder[RESET_KEY];
 }

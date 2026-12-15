@@ -18,11 +18,16 @@ export function sessionCookie(slot: Slot): string {
   return `tr_s_${slot}`;
 }
 
-function readCookie(request: Request, name: string): string | undefined {
+export function readCookie(request: Request, name: string): string | undefined {
   const header = request.headers.get("cookie") ?? "";
   for (const part of header.split(";")) {
     const [key, ...rest] = part.trim().split("=");
-    if (key === name) return decodeURIComponent(rest.join("="));
+    if (key !== name) continue;
+    try {
+      return decodeURIComponent(rest.join("="));
+    } catch {
+      return undefined;
+    }
   }
   return undefined;
 }
@@ -67,17 +72,37 @@ const MAX_WRITES = 60;
 const LIMIT_KEY = Symbol.for("towerrelay.ratelimit");
 type LimitHolder = { [LIMIT_KEY]?: Map<string, number[]> };
 
-/** A small per-session sliding window. Enough to stop accidental floods in a single-process demo. */
-export function throttle(key: string, now: number = Date.now()): void {
+const MAX_KEYS = 10_000;
+
+/** A small sliding window per key. Enough to stop accidental floods in a single-process demo. */
+export function throttle(key: string, limit: number = MAX_WRITES, now: number = Date.now()): void {
   const holder = globalThis as LimitHolder;
   holder[LIMIT_KEY] ??= new Map();
-  const recent = (holder[LIMIT_KEY].get(key) ?? []).filter((time) => now - time < WINDOW_MS);
-  if (recent.length >= MAX_WRITES) throw new AppError("throttled", "Too many changes in a minute. Wait a moment.");
-  holder[LIMIT_KEY].set(key, [...recent, now]);
+  const windows = holder[LIMIT_KEY];
+  if (windows.size > MAX_KEYS) {
+    for (const [stale, times] of windows) if (times.every((time) => now - time >= WINDOW_MS)) windows.delete(stale);
+  }
+  const recent = (windows.get(key) ?? []).filter((time) => now - time < WINDOW_MS);
+  if (recent.length >= limit) throw new AppError("throttled", "Too many requests in a minute. Wait a moment.");
+  windows.set(key, [...recent, now]);
+}
+
+/** Best-effort client key for routes used before a session exists. */
+export function clientKey(request: Request, scope: string): string {
+  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  return `${scope}:${forwarded || request.headers.get("x-real-ip") || "local"}`;
+}
+
+/** Same-origin check for routes that run before a CSRF cookie exists. */
+export function requireSameOrigin(request: Request, appOrigin: string): void {
+  const origin = request.headers.get("origin");
+  if (!origin || (origin !== new URL(request.url).origin && origin !== appOrigin)) throw new AppError("csrf", "This request did not come from TowerRelay.");
 }
 
 export function cookieAttributes(request: Request, options: { httpOnly: boolean; maxAge: number }): string {
-  const secure = new URL(request.url).protocol === "https:" ? "; Secure" : "";
+  const env = readEnv();
+  const https = new URL(request.url).protocol === "https:" || env.appOrigin.startsWith("https:") || env.appMode === "production";
+  const secure = https ? "; Secure" : "";
   return `Path=/; SameSite=Lax; Max-Age=${options.maxAge}${options.httpOnly ? "; HttpOnly" : ""}${secure}`;
 }
 
@@ -103,9 +128,31 @@ export function json(body: unknown, init: ResponseInit = {}): NextResponse {
   return NextResponse.json(body, { ...init, headers });
 }
 
+const MAX_BODY_BYTES = 16_384;
+
+/** Reads at most MAX_BODY_BYTES from the body stream; larger bodies are refused without buffering them. */
+async function readBody(request: Request): Promise<string> {
+  const declared = Number(request.headers.get("content-length") ?? "0");
+  if (declared > MAX_BODY_BYTES) throw new AppError("bad_request", "Request is too large.");
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_BODY_BYTES) {
+      await reader.cancel();
+      throw new AppError("bad_request", "Request is too large.");
+    }
+    chunks.push(value);
+  }
+  return new TextDecoder().decode(Buffer.concat(chunks));
+}
+
 export async function readJson(request: Request): Promise<unknown> {
-  const text = await request.text();
-  if (text.length > 16_384) throw new AppError("bad_request", "Request is too large.");
+  const text = await readBody(request);
   try {
     return text === "" ? {} : JSON.parse(text);
   } catch {

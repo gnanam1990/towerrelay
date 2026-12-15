@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { POST as openDemoSeat } from "@/app/api/v1/demo/session/route";
 import { PUT as putLimit } from "@/app/api/v1/incidents/[id]/limit/route";
 import { POST as approve } from "@/app/api/v1/incidents/[id]/approve/route";
@@ -40,7 +40,14 @@ describe("HTTP API", () => {
   let manager: Seat;
   let home: Seat;
 
+  const previousMode = process.env.APP_MODE;
+
+  afterAll(() => {
+    process.env.APP_MODE = previousMode;
+  });
+
   beforeAll(async () => {
+    process.env.APP_MODE = "demo";
     manager = await seat({ seat: "manager" });
     home = await seat({ seat: "home", unit: "5B" });
   });
@@ -60,6 +67,22 @@ describe("HTTP API", () => {
     const body = { expectedRevision: await revision(), minutes: 60 };
     expect((await putLimit(request(home, `${base}/limit`, { method: "PUT", body, key: "x1", origin: "https://evil.example" }), params)).status).toBe(403);
     expect((await putLimit(request(home, `${base}/limit`, { method: "PUT", body, key: "x2", csrf: "wrong" }), params)).status).toBe(403);
+  });
+
+  it("refuses demo seats when the app runs in production mode", async () => {
+    process.env.APP_MODE = "production";
+    try {
+      const response = await openDemoSeat(new Request(`${ORIGIN}/api/v1/demo/session`, { method: "POST", headers: { origin: ORIGIN, "content-type": "application/json" }, body: JSON.stringify({ seat: "manager" }) }));
+      expect(response.status).toBe(404);
+    } finally {
+      process.env.APP_MODE = "demo";
+    }
+  });
+
+  it("refuses an oversized body without buffering it", async () => {
+    const huge = { expectedRevision: 0, minutes: 60, padding: "x".repeat(20_000) };
+    const response = await putLimit(request(home, `${base}/limit`, { method: "PUT", body: huge, key: "big" }), params);
+    expect(response.status).toBe(400);
   });
 
   it("refuses a body that names its own command kind", async () => {

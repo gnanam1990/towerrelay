@@ -3,7 +3,7 @@ import { appDb } from "@/server/app";
 import { readEnv, readModelKey } from "@/server/env";
 import { AppError } from "@/server/errors";
 import { createLiveModel, generateView } from "@/server/generate";
-import { errorResponse, json, readJson, requireSession } from "@/server/http";
+import { appOrigin, errorResponse, json, readJson, requireSession, requireWriteOrigin, throttle } from "@/server/http";
 import { readProjection } from "@/server/projection";
 import { incidentId, type IdParams } from "@/server/routes";
 import { buildViewContext } from "@/server/views";
@@ -15,8 +15,10 @@ const body = z.object({ revision: z.number().int().min(0) }).strict();
 /** Read only. Returns a validated OpenUI program for the member's current decision, or 204 when there is none. */
 export async function POST(request: Request, context: IdParams) {
   try {
+    requireWriteOrigin(request, appOrigin());
     const db = await appDb();
     const ctx = await requireSession(db, request);
+    throttle(`view:${ctx.sessionHash}`, 30);
     const id = await incidentId(context);
     const parsed = body.safeParse(await readJson(request));
     if (!parsed.success) throw new AppError("bad_request", "Send the revision you are viewing.");
