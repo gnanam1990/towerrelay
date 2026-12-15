@@ -21,3 +21,18 @@ Environment for every entry unless noted: Windows 11, Node 22.23.1, pnpm 10.34.9
 **Mock boundaries.** The `/lab` program is a fixed fixture, not model output. Figures come from a hard-coded host object.
 
 **Open.** S1 (live model access): no key on the build machine, not exercised. S3 (real-time host): exercised in M06.
+
+## M01 · Identity (R01, R11)
+
+| Step | Command | Result |
+|---|---|---|
+| Red | `pnpm vitest run tests/identity.test.ts` before `auth.ts`, `db.ts`, `buildings.ts`, `projection.ts` existed | suite failed to load: `Cannot find package '@/server/auth'` |
+| Green | `pnpm test` | 3 files, 26 tests passed (15 identity tests) |
+| Lint, types | `pnpm lint`, `pnpm typecheck` | clean |
+| Browser, build, audit | CI `verify` job on the PR | see PR checks |
+
+**What this proves.** Against a real migrated PostgreSQL (PGlite) instance: an invite redeems once and then fails; expired invites and invites of revoked memberships fail; only SHA-256 hashes of invite and session tokens are stored; a revoked session or membership stops resolving and fails the stream heartbeat; a resident reads only their own unit, and the same unit code in another building is not found; a manager's directory contains no bytes of the other building; each role may perform only its own actions, and an unassigned crew sees the job as not found.
+
+**Mock boundaries.** Buildings, organizations and memberships are synthetic. Sessions are created through the real invite path.
+
+**Open.** Event-stream revocation end to end is exercised in M06 on top of `isSessionActive`.
