@@ -53,3 +53,18 @@ Environment for every entry unless noted: Windows 11, Node 22.23.1, pnpm 10.34.9
 **Open.** None for this module.
 
 Review follow-up on PR #3: map publication and case creation now run in one transaction (`withTransaction`), group lookup ignores inherited object keys, report links keep an append-only `report_link_event` history, and local times repeated at a fall-back clock change are refused like skipped ones. Each has a regression test.
+
+## M03 · Consent (R03, R06)
+
+| Step | Command | Result |
+|---|---|---|
+| Red | `pnpm vitest run tests/consent.test.ts tests/private-limit.test.tsx` before `domain/grants.ts`, `server/consent.ts` and `ui/PrivateLimit.tsx` existed | both suites failed to load: missing modules |
+| Green | `pnpm test` | 6 files, 78 tests passed (28 consent and private-limit tests) |
+| Lint, types | `pnpm lint`, `pnpm typecheck` | clean |
+| Browser, build, audit | CI `verify` job on the PR | see PR checks |
+
+**What this proves.** A private limit accepts whole minutes 1–1440 or null to clear and rejects 0, decimals, strings and out-of-range values with 400. Only residents may set one; every change is appended to a history. 5B's limit never appears in a neighbour's view or in the manager's access overview. A grant covers one unit, service, crew and exact 15-minute entry; any change needs fresh consent, and requested, withdrawn or expired grants cover nothing. 7B withdraws 14:00 while 10:00 stays granted; 5B acting on 7B's grant gets 404; an expired grant gets 409. Registering LATE asks 7B for a new g960 grant and keeps g600; reusing g840 for 16:00 is refused with 409 and stores nothing. The limit control previews before saving, never auto-submits, explains invalid input inline, clears explicitly and keeps the draft when saving fails.
+
+**Mock boundaries.** Seeded grants g540, g600 and g840 for 7B are set to granted by the synthetic Harbor story.
+
+**Open.** HTTP routes, CSRF and idempotency for these writes arrive with the command pipeline in M06.
