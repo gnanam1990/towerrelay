@@ -184,3 +184,21 @@ The in-process 50-revision test keeps p95 under a 500 ms bound so it does not fl
 **Mock boundaries.** Unit and integration tests use in-memory PGlite. E2E uses the production build on port 3100 with Playwright's offline switch for network loss. Browser matrix: Chromium only; widths 320, 375 and 1440 px were checked by screenshot in M07 and M08.
 
 **Open risks.** Firefox and Safari not run. Screen reader announcements checked by role and live region in tests, not with a real screen reader.
+
+## M10 · Release (R12)
+
+| Step | Command | Result |
+|---|---|---|
+| Red | `pnpm vitest run tests/release.test.ts` before `scripts/check-release.ts` existed | `Cannot find module '../scripts/check-release'` |
+| Red on the repo | `pnpm check:release` before the release documents | HACKATHON.md, docs/demo.md and LICENSE missing; README did not disclose synthetic data or replay generation |
+| Green | `pnpm vitest run` | 16 files, 187 tests passed (8 new release checks) |
+| Release gate | `pnpm check:release` (also a CI step now) | passed |
+| Clean install | Fresh clone of `module/m10-release`, then exactly the README quick start: `pnpm install --frozen-lockfile`, copy `.env.example` to `.env.local`, `pnpm build`, `pnpm start` | health reports demo mode with replay; a scripted browser reset the sandbox, opened the manager and Home 5B seats, set 60 minutes, and the manager's plan switched to two visits |
+| End to end | `E2E_SKIP_BUILD=1 pnpm exec playwright test` | 9 passed |
+| Lint, types, audit | `pnpm lint`, `pnpm typecheck`, `pnpm audit --prod` | clean, no known vulnerabilities |
+
+**What the release gate checks.** Required documents exist; README, HACKATHON.md and docs/demo.md have no placeholders and no broken relative links; no tracked text file outside `node_modules` and the build pack holds something shaped like a credential; the README says the data is synthetic and discloses replay generation; `@openuidev/react-lang` is a dependency and the component library uses it. External links are not fetched, so the check runs offline.
+
+**Mock boundaries.** None for the release check; it reads the working tree. The clean-install check ran on the development laptop, not on a separate machine.
+
+**Open, owner actions.** Recording the one-minute video, the X post and the submission form are owner actions and were not done. Live generation (S1) stays unverified without a model key. Tag `v0.1.0` after this module merges.
