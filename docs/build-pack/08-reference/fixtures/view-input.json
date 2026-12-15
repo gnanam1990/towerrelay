@@ -1,0 +1,13 @@
+{
+  "revision": 9,
+  "panel": "comparison",
+  "role": "manager",
+  "allowedIds": [
+    "ALL",
+    "ONE",
+    "SPLIT"
+  ],
+  "actions": [
+    "review"
+  ]
+}

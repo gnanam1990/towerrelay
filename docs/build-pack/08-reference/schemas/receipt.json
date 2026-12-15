@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "receipt",
+  "type": "object",
+  "properties": {
+    "incidentId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "eventId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "phase": {
+      "enum": [
+        "Draft",
+        "Review",
+        "Blocked",
+        "Approved",
+        "Working",
+        "Paused",
+        "Verifying",
+        "Closed"
+      ]
+    }
+  },
+  "required": [
+    "incidentId",
+    "eventId",
+    "revision",
+    "phase"
+  ],
+  "additionalProperties": false
+}

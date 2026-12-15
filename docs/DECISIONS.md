@@ -1,0 +1,59 @@
+# Decisions
+
+Each entry records the date, the alternatives considered, the rationale and the consequences.
+
+## D01 · 2026-12-15 · Repository and publication authority
+
+- **Decision.** Create the public repository `gnanam1990/towerrelay`, push module branches, open PRs, squash-merge green PRs and protect `main`.
+- **Alternatives.** Keep the work local until each action is approved one at a time.
+- **Rationale.** The owner gave written authorization on 2026-12-15 for the full build, the public repository, the About text, topics, PRs, merges, CI and branch protection. That authorization satisfies the pack's [HUMAN] gates for those actions only.
+- **Consequences.** Posting on social networks, submitting the hackathon form, paid inference, paid hosting and purchases remain owner actions. None are performed here.
+
+## D02 · 2026-12-15 · Dependency baseline
+
+- **Decision.** Pin the versions of the reviewed OpenUI sample: Next 16.4.6, React 19.2.3, `@openuidev/react-lang` 1.3.0 (with `@openuidev/lang-core` 1.3.0), Zod 4.6.7. TypeScript 5.9.3, ESLint 9.39.2, Vitest 5.1.2, Playwright 1.66.0. pnpm 10.34.9, Node 22.
+- **Alternatives.** Latest Next 16.5.1 and React 19.3.1; TypeScript 7.0.2.
+- **Rationale.** The pack names the sample's manifest as the reviewed baseline. `pnpm audit` reported no known vulnerabilities on 2026-12-15. TypeScript 7 is a new compiler line that Next 16.4 does not document support for.
+- **Consequences.** Upgrades go through their own PR with the full suite.
+
+## D03 · 2026-12-15 · OpenUI install script
+
+- **Decision.** Leave the `@openuidev/lang-core` postinstall script unapproved.
+- **Alternatives.** Approve it with `pnpm approve-builds`.
+- **Rationale.** The script only sends install telemetry; the package works without it (all tests pass). Telemetry from a builder machine is not needed.
+- **Consequences.** None for runtime. Listed in `pnpm.ignoredBuiltDependencies`.
+
+## D04 · 2026-12-15 · PostgreSQL through PGlite
+
+- **Decision.** Use PostgreSQL as specified, embedded in-process through `@electric-sql/pglite` 0.6.3. Migrations are plain SQL in `db/migrations`.
+- **Alternatives.** A hosted PostgreSQL (paid or account-bound), Docker PostgreSQL (Docker is not installed on the build machine), SQLite.
+- **Rationale.** PGlite is real PostgreSQL compiled to WASM, so SQL, constraints and transactions are genuine. A judge can run the full app with `pnpm install && pnpm dev`, no database server or account.
+- **Consequences.** One Node process owns the database, so the app runs as a single instance. Data lives in memory unless `PGLITE_DATA_DIR` is set. Moving to a server PostgreSQL means replacing the connection module; the SQL stays the same.
+
+## D05 · 2026-12-15 · Generation mode
+
+- **Decision.** Default to `GENERATION_MODE=replay`.
+- **Alternatives.** Require a live model key to run the app.
+- **Rationale.** No Thesys/OpenUI key is configured on the build machine and the owner ruled out paid services. Replay builds a validated OpenUI program for the current case and renders it with the real OpenUI renderer and real actions, labelled "Recorded layout · live data" (fallback F2 in the feasibility notes).
+- **Consequences.** S1 (live model access) stays open until someone runs live mode with a key. The UI never claims live generation in replay mode.
+
+## D06 · 2026-12-15 · Session secrets
+
+- **Decision.** Drop `SESSION_SECRET` and `INVITE_SIGNING_KEY` from the environment example.
+- **Alternatives.** Signed invite and session tokens.
+- **Rationale.** Invites and sessions are 256-bit random tokens; only their SHA-256 hashes are stored. Nothing is signed, so no signing key is needed.
+- **Consequences.** Revocation is a database update. Tokens cannot be verified without the database, which is acceptable for a single instance.
+
+## D07 · 2026-12-15 · Demo defaults
+
+- **Decision.** With no environment set, the app runs in demo mode with sandbox reset enabled. Production mode forbids reset (validated at startup).
+- **Alternatives.** Copy the pack example exactly (`DEMO_RESET_ENABLED=false`).
+- **Rationale.** The submission is a demo of synthetic data; a judge should not need configuration to reset the sandbox.
+- **Consequences.** `APP_MODE=production` hides the role picker, the lab page and reset.
+
+## D08 · 2026-12-15 · Engineering instructions file
+
+- **Decision.** Copy the pack's `CLAUDE.md` to the repository root.
+- **Alternatives.** Keep it only inside `docs/build-pack`.
+- **Rationale.** The owner's build instructions for this repository asked for the copy.
+- **Consequences.** The same text exists twice; the root copy is the one tools read.
