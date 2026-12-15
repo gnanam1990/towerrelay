@@ -127,7 +127,8 @@ async function approve(
   command: Extract<Command, { kind: "approve" }>,
   revision: number,
 ): Promise<Phase> {
-  if (!["Review", "Blocked", "Approved"].includes(incident.phase)) {
+  // A paused job may move to a revised plan; the earlier approval and its visits stay in history.
+  if (!["Review", "Blocked", "Approved", "Paused"].includes(incident.phase)) {
     throw new AppError("invalid_transition", "This case cannot be approved in its current phase.", incident.revision);
   }
   if (command.mapVersion !== incident.mapVersion) throw new AppError("stale_revision", "The plan was made for another map version.", incident.revision);

@@ -22,7 +22,7 @@ export function buildViewContext(projection: CaseProjection): ViewContext | null
     if (slots.length === 0) return null;
     return { ...base, panel: "access", allowedIds: slots, actions: ["pickSlot"], feasibleIds: [] };
   }
-  if (!["Draft", "Review", "Blocked", "Approved"].includes(incident.phase)) return null;
+  if (!["Draft", "Review", "Blocked", "Approved", "Paused"].includes(incident.phase)) return null;
   const feasibleIds = plan.choices.filter((choice) => choice.feasible).map((choice) => choice.optionId);
   if (feasibleIds.length === 0) {
     if (plan.choices.length === 0) return null;

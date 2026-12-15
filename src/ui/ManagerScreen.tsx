@@ -156,7 +156,7 @@ export function ManagerScreen({ incidentId }: Props) {
             ) : null}
             <ApprovalCard projection={projection} />
             {projection.work && !projection.recovery ? <WorkSummary projection={projection} /> : null}
-            {view.kind === "none" && !["Draft", "Review", "Blocked"].includes(projection.incident.phase) ? null : (
+            {view.kind === "none" && !["Draft", "Review", "Blocked", "Paused"].includes(projection.incident.phase) ? null : (
             <section className="card" aria-labelledby="compare-title">
               <h2 id="compare-title" className="sr-only">
                 Decision

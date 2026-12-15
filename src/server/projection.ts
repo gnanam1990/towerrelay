@@ -2,7 +2,7 @@ import type { RejectionCode } from "@/domain/rank";
 import { formatWindow } from "@/domain/time";
 import { authorize, type Role, type SessionContext } from "./auth";
 import { readAccessOverview, readOwnConsent, type OwnGrant } from "./consent";
-import type { Sql } from "./db";
+import { withTransaction, type Sql } from "./db";
 import { notFound } from "./errors";
 import { loadIncident, type Phase, type WorkOption } from "./incidents";
 import { loadPlan } from "./plan";
@@ -155,7 +155,15 @@ async function readApproval(db: Sql, incidentId: string): Promise<ApprovalView |
 }
 
 /** The authorized projection of one case for the signed-in member. */
-export async function readProjection(db: Sql, ctx: SessionContext, incidentId: string): Promise<CaseProjection> {
+/**
+ * Reads the whole projection in one transaction, so the revision, plan, votes and follow-ups all
+ * come from the same committed state and never mix two revisions.
+ */
+export function readProjection(db: Sql, ctx: SessionContext, incidentId: string): Promise<CaseProjection> {
+  return withTransaction(db, (tx) => readProjectionIn(tx, ctx, incidentId));
+}
+
+async function readProjectionIn(db: Sql, ctx: SessionContext, incidentId: string): Promise<CaseProjection> {
   const incident = await loadIncident(db, incidentId);
   authorize(ctx, { buildingId: incident.buildingId, crew: incident.crew }, "read");
   const building = await db.query<{ name: string }>("SELECT name FROM building WHERE id = $1", [incident.buildingId]);

@@ -160,4 +160,24 @@ describe("restoration", () => {
     const view = await readProjection(db, crew(), HARBOR.incidentId);
     expect(view.work?.windows.map((window) => window.state)).toEqual(["restored", "pending"]);
   });
+
+  it("lets the manager approve a revised plan from a paused job and keeps the earlier visits in history", async () => {
+    await approveLate();
+    await run(crew(), { kind: "work", ordinal: 0, action: "start" });
+    await run(crew(), { kind: "work", ordinal: 0, action: "restored" });
+    await run(home("7B"), { kind: "access", grantRef: "g960", status: "withdrawn" });
+    // 7B can let the crew in at 14:00 instead, which makes the SPLIT plan feasible again.
+    const regranted = await run(home("7B"), { kind: "access", grantRef: "g840", status: "granted" });
+    expect(regranted.phase).toBe("Paused");
+    const approved = await run(manager(), { kind: "approve", optionId: "SPLIT", mapVersion: 1 });
+    expect(approved.phase).toBe("Approved");
+
+    const view = await readProjection(db, crew(), HARBOR.incidentId);
+    expect(view.work?.windows.map((window) => window.state)).toEqual(["pending", "pending"]);
+    const history = await db.query<{ option_id: string; state: string }>(
+      "SELECT a.option_id, w.state FROM work_log w JOIN approval a ON a.id = w.approval_id WHERE a.incident_id = $1 ORDER BY w.ordinal",
+      [HARBOR.incidentId],
+    );
+    expect(history.rows).toEqual([{ option_id: "LATE", state: "restored" }]);
+  });
 });
