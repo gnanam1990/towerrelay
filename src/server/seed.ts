@@ -94,6 +94,8 @@ export async function seedHarbor(db: PGlite): Promise<SeedResult> {
     for (const option of harbor.options.filter((candidate) => candidate.initial)) {
       await registerOption(tx, systemSession(crew), HARBOR.incidentId, fixtureOptionInput(option as FixtureOption));
     }
+    // 7B has already answered the initial entry requests in the synthetic story.
+    await tx.query("UPDATE access_grant SET status = 'granted', changed_at = now() WHERE incident_id = $1 AND unit_code = $2", [HARBOR.incidentId, HARBOR.grantOwner]);
     await tx.query("UPDATE incident SET phase = 'Review', revision = revision + 1 WHERE id = $1", [HARBOR.incidentId]);
     return { incidentId: HARBOR.incidentId, manager, crew, residents };
   });

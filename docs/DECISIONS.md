@@ -71,3 +71,10 @@ Each entry records the date, the alternatives considered, the rationale and the 
 **Alternatives.** Store UTC timestamps; store local minutes with the case date and the building's IANA zone.
 **Decision.** Store whole minutes from local midnight, end exclusive, on a single case date, with the zone read from the building. UTC instants are derived with `toUtcIso`, which refuses nonexistent or ambiguous local times.
 **Consequences.** Interval arithmetic stays integer and exact. Cases that cross midnight are out of scope for the MVP and are refused by window validation.
+
+## D11 · 2026-12-15 · Grant identity
+
+**Context.** An entry grant must not silently stretch to a new time, crew or home.
+**Alternatives.** Grant per option; grant per exact entry with a fingerprint.
+**Decision.** A grant reference binds unit, service, crew and an exact 15-minute entry. Its SHA-256 fingerprint is stored; an option that reuses a reference for anything else is refused with 409 and nothing is stored. Options that share an entry share its grant.
+**Consequences.** Withdrawing one visit leaves the others intact. A changed time always asks the household again.

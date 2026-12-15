@@ -4,6 +4,7 @@ import { MINUTES_PER_DAY } from "@/domain/time";
 import { authorize, type SessionContext } from "./auth";
 import { withTransaction, type Sql } from "./db";
 import { AppError, badRequest, notFound } from "./errors";
+import { requestGrants } from "./grantStore";
 
 export type Phase = "Draft" | "Review" | "Blocked" | "Approved" | "Working" | "Paused" | "Verifying" | "Closed";
 export type ReportCategory = "no_water" | "low_pressure" | "discoloured" | "other";
@@ -291,10 +292,17 @@ export async function registerOption(db: Sql, ctx: SessionContext, incidentId: s
   if (incident.options.some((option) => option.id === input.id)) {
     throw new AppError("invalid_transition", "Options are immutable. Register a revised option under a new id.", incident.revision);
   }
-  await db.query(
-    "INSERT INTO work_option (incident_id, id, technician, grp, map_version, windows, verified_return, entries) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
-    [incidentId, input.id, ctx.membership.id, input.group, input.mapVersion, JSON.stringify(input.windows), input.verifiedReturnBetween, JSON.stringify(input.entries)],
-  );
+  await withTransaction(db, async (tx) => {
+    await requestGrants(
+      tx,
+      incident,
+      input.entries.map((entry) => ({ ref: entry.grantRef, unitCode: entry.unitCode, start: entry.start })),
+    );
+    await tx.query(
+      "INSERT INTO work_option (incident_id, id, technician, grp, map_version, windows, verified_return, entries) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+      [incidentId, input.id, ctx.membership.id, input.group, input.mapVersion, JSON.stringify(input.windows), input.verifiedReturnBetween, JSON.stringify(input.entries)],
+    );
+  });
   const reloaded = await loadIncident(db, incidentId);
   const option = reloaded.options.find((candidate) => candidate.id === input.id);
   if (!option) throw new AppError("unavailable", "Option was not stored.");
