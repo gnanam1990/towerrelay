@@ -115,3 +115,20 @@ Review follow-up on PR #3: map publication and case creation now run in one tran
 **Mock boundaries.** PGlite in memory. Route handlers are called directly with `Request` objects; SSE delivery is exercised through the in-process bus.
 
 **Open.** Single-process event bus: a multi-instance deployment would need Postgres LISTEN/NOTIFY. Throttling is per process.
+
+## M07 · Building views (R08, R09)
+
+| Step | Command | Result |
+|---|---|---|
+| Red | `pnpm vitest run tests/building.test.tsx` before `ui/Impact.tsx` existed | suite failed to load |
+| Red (bug) | new `decision-panel` test picking the second visit | `onAction` not called; fixed in D16 |
+| Green | `pnpm vitest run` | 13 files, 163 tests passed |
+| End to end | `pnpm build` then `E2E_SKIP_BUILD=1 pnpm test:e2e` | 5 passed: building, live sync, approval sheet, smoke |
+| Lint, types, audit | `pnpm lint`, `pnpm typecheck`, `pnpm audit --prod` | clean, no known vulnerabilities |
+| Manual browser pass | production server on Windows, manager and 5B in two tabs | 5B's private 60-minute limit moved the manager to Two visits within one sync, with "Exceeds a private household limit" and no unit or figure; approval sheet confirmed revision 3 and notified 12 homes |
+
+**What this proves.** The cutaway labels 12 affected and 36 unaffected homes in words and symbols. Each home can be selected with Enter, and the floor list offers the same 48 homes. Manager, crew and home screens stay in step through SSE with a polling fallback. The approval sheet closes with Escape and confirms a specific revision. A resident page contains no other home's code.
+
+**Mock boundaries.** E2E runs against the real production build with PGlite in memory and replay layouts.
+
+**Open.** Visual review at 320 px was done by CSS rules and a manual check, not by screenshot diffs.

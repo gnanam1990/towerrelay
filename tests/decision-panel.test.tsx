@@ -32,6 +32,22 @@ describe("decision panel", () => {
     expect(onAction).toHaveBeenCalledWith({ name: "Review", id: "SPLIT" });
   });
 
+  it("delivers the exact visit a household picks, not only the first one", async () => {
+    const onAction = vi.fn();
+    const slots: HostData = {
+      ...host,
+      slots: {
+        g600: { id: "g600", window: "10:00–10:15", status: "granted" },
+        g840: { id: "g840", window: "14:00–14:15", status: "granted" },
+      },
+    };
+    const access = `root = Panel("Visits that need your answer", [pick])
+pick = SlotPicker(["g600", "g840"], @PickSlot("g600"))`;
+    render(<DecisionPanel view={{ revision: 4, panel: "access", program: access, mode: "replay" }} host={slots} onAction={onAction} />);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: /Change for 14:00–14:15/ })));
+    expect(onAction).toHaveBeenCalledWith({ name: "PickSlot", id: "g840" });
+  });
+
   it("labels a live program", () => {
     render(<DecisionPanel view={{ revision: 9, panel: "comparison", program, mode: "live" }} host={host} onAction={vi.fn()} />);
     expect(screen.getByText("Generated live · live data")).toBeTruthy();

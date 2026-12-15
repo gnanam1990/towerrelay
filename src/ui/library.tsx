@@ -114,7 +114,7 @@ const SlotPicker = defineComponent({
               <span className="tabular">{slot.window}</span>
               <span className={`chip chip-${slot.status}`}>{label}</span>
               {props.onPick ? (
-                <button type="button" className="pill pill-quiet" onClick={() => trigger("PickSlot", undefined, { type: "PickSlot", params: { slotId: id } })}>
+                <button type="button" className="pill pill-quiet" onClick={() => trigger("PickSlot", undefined, { steps: [{ type: "custom_action", name: "PickSlot", params: { slotId: id } }] })}>
                   {slot.status === "granted" ? "Change" : "Answer"} <span className="sr-only">for {slot.window}</span>
                 </button>
               ) : null}

@@ -2,7 +2,8 @@ import type { PGlite } from "@electric-sql/pglite";
 import harbor from "../../docs/build-pack/08-reference/fixtures/harbor.json";
 import { createMembership, type Membership, type SessionContext } from "./auth";
 import { createBuilding } from "./buildings";
-import { createIncident, publishServiceMap, registerOption, type EntryRequirement, type OptionInput } from "./incidents";
+import { fixtureOptionInput, type FixtureOption } from "@/domain/fixtures";
+import { createIncident, publishServiceMap, registerOption } from "./incidents";
 
 /** Fixed identifiers of the synthetic Harbor House sandbox. */
 export const HARBOR = {
@@ -15,33 +16,7 @@ export const HARBOR = {
   grantOwner: harbor.grantOwner,
 } as const;
 
-export interface FixtureOption {
-  readonly id: string;
-  readonly group: string;
-  readonly windows: readonly (readonly number[])[];
-  readonly verifiedReturnBetween: boolean;
-  readonly initial: boolean;
-  readonly requiredGrants: readonly string[];
-}
-
-/** Converts a fixture option into registration input. Grant "g960" covers entry at minute 960 for the grant owner. */
-export function fixtureOptionInput(option: FixtureOption, grantOwner: string = HARBOR.grantOwner): OptionInput {
-  const entries: EntryRequirement[] = option.requiredGrants.map((grantRef) => ({ grantRef, unitCode: grantOwner, start: Number(grantRef.slice(1)) }));
-  return {
-    id: option.id,
-    group: option.group,
-    mapVersion: harbor.mapVersion,
-    windows: option.windows.map(([start, end]) => [Number(start), Number(end)] as const),
-    verifiedReturnBetween: option.verifiedReturnBetween,
-    entries,
-  };
-}
-
-export function fixtureOption(id: string): FixtureOption {
-  const option = harbor.options.find((candidate) => candidate.id === id);
-  if (!option) throw new Error(`Unknown fixture option ${id}`);
-  return option as FixtureOption;
-}
+export { fixtureOption, fixtureOptionInput, type FixtureOption } from "@/domain/fixtures";
 
 function systemSession(membership: Membership): SessionContext {
   return { membership, sessionHash: "seed" };
