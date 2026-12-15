@@ -57,3 +57,10 @@ Each entry records the date, the alternatives considered, the rationale and the 
 - **Alternatives.** Keep it only inside `docs/build-pack`.
 - **Rationale.** The owner's build instructions for this repository asked for the copy.
 - **Consequences.** The same text exists twice; the root copy is the one tools read.
+
+## D09 · 2026-12-15 · Out-of-scope reads are not found
+
+- **Decision.** A resource in another building, or a job assigned to another crew, returns 404. A permitted resource with a disallowed action returns 403.
+- **Alternatives.** Return 403 for every denial.
+- **Rationale.** A 403 confirms that the resource exists. Tenants must not learn about each other's cases.
+- **Consequences.** Clients cannot tell "absent" from "not yours", which is intended. Role actions live in one table in `src/server/auth.ts`.
