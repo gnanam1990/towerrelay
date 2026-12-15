@@ -64,6 +64,9 @@ export function ManagerScreen({ incidentId }: Props) {
   const [reviewing, setReviewing] = useState<ChoiceView | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
+  // After a decision the control that opened the sheet is often gone, so focus moves to the result.
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+  const focusNotice = () => requestAnimationFrame(() => noticeRef.current?.focus());
   const [announcement, setAnnouncement] = useState("");
   const lastRecommended = useRef<string | null | undefined>(undefined);
 
@@ -116,6 +119,7 @@ export function ManagerScreen({ incidentId }: Props) {
     } finally {
       setBusy(false);
       await refresh();
+      focusNotice();
     }
   };
 
@@ -129,6 +133,7 @@ export function ManagerScreen({ incidentId }: Props) {
     } finally {
       setBusy(false);
       await refresh();
+      focusNotice();
     }
   };
 
@@ -147,7 +152,7 @@ export function ManagerScreen({ incidentId }: Props) {
               {announcement}
             </p>
             {notice ? (
-              <p className={`notice notice-${notice.tone}`} role={notice.tone === "error" ? "alert" : "status"}>
+              <p ref={noticeRef} tabIndex={-1} className={`notice notice-${notice.tone}`} role={notice.tone === "error" ? "alert" : "status"}>
                 {notice.text}
               </p>
             ) : null}

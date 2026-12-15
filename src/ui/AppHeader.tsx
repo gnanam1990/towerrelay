@@ -15,7 +15,7 @@ type Props = {
 function syncLabel(lastSync: Date | null, live: boolean): string {
   if (!lastSync) return "Connecting…";
   const time = lastSync.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-  return live ? `Synced ${time}` : `Polling · synced ${time}`;
+  return live ? `Synced ${time}` : `Reconnecting · last synced ${time}`;
 }
 
 /** The persistent strip: building, service and phase, who you are, the demo badge and last sync. */

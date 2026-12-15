@@ -148,3 +148,39 @@ Review follow-up on PR #3: map publication and case creation now run in one tran
 **Mock boundaries.** PGlite in memory for unit tests. The e2e drives the real production build; household answers go through the real demo seat, CSRF and idempotency path.
 
 **Found while testing.** The e2e helper ignored a 429 from the seat route and sent 9B's answer as 11B. The helper now fails on any seat error, and the shared demo seat bucket was raised (D17).
+
+## M09 · Resilience (R08, R11, R12)
+
+| Step | Command | Result |
+|---|---|---|
+| Red | `E2E_SKIP_BUILD=1 pnpm exec playwright test tests/e2e/offline.spec.ts tests/e2e/harbor.spec.ts` before the fixes | offline: header still said "Synced" while offline, no catch-up; keyboard: focus fell to `<body>` after approval (failed 4 of 4 repeated runs) |
+| Green | same, with `--repeat-each=5` for the keyboard spec | 10 of 10 passed |
+| Unit and integration | `pnpm vitest run` | 15 files, 179 tests passed |
+| End to end | `pnpm build` then `E2E_SKIP_BUILD=1 pnpm exec playwright test`, three runs | 9 passed each time |
+| Lint, types, audit | `pnpm lint`, `pnpm typecheck`, `pnpm audit --prod` | clean, no known vulnerabilities |
+| Reset guard | `pnpm demo:reset` without demo flags, then with `APP_MODE=demo DEMO_RESET_ENABLED=true` on a scratch folder | refused with exit 1, then reseeded at revision 0 |
+
+**What this proves.**
+- 50 consecutive revisions leave a gapless audit (revisions 1–50 in order), the expected plan, and no unit code or private figure in the event log (`tests/resilience.test.ts`).
+- A second building's manager gets 404 for the first building's case, on reads and on writes.
+- A retried write after a lost response returns the original receipt and records one event.
+- After private answers, the resident payload names no other home, the crew payload carries no private figure or limit field, and the manager payload carries no private figure.
+- An offline manager keeps the last plan on screen, the header says "Reconnecting", and on reconnect the screen catches up to the plan changed by a household while it was away.
+- A household and the manager complete the limit and approval flows with Tab and Enter alone; focus lands on the result.
+- Reset is refused from another origin (403), outside demo mode, and without the reset flag.
+- Covered by earlier modules and still green: session revoke ends the stream and later reads (M01 `identity.test.ts`), a stale or failed live generation falls back to replay and never renders a stale revision (M04 `openui.contract.test.ts`).
+
+**Measured latency.** Production build (`next start`) on the development laptop, demo mode, in-memory PGlite, 50 requests each through the real seat, CSRF and idempotency path:
+
+| Request | p50 | p95 |
+|---|---|---|
+| `GET /api/v1/incidents/:id` (manager projection) | 14 ms | 19 ms |
+| `PUT /api/v1/incidents/:id/limit` | 17 ms | 20 ms |
+
+The in-process 50-revision test keeps p95 under a 500 ms bound so it does not flake on slower CI machines.
+
+**Unsupported live dependencies.** No Thesys/OpenUI model key exists on this machine, so live generation (S1) is unverified; every layout in the demo is the replay layout over live data, labelled as such. No hosted deployment, no email or SMS delivery of notices, and no real building data.
+
+**Mock boundaries.** Unit and integration tests use in-memory PGlite. E2E uses the production build on port 3100 with Playwright's offline switch for network loss. Browser matrix: Chromium only; widths 320, 375 and 1440 px were checked by screenshot in M07 and M08.
+
+**Open risks.** Firefox and Safari not run. Screen reader announcements checked by role and live region in tests, not with a real screen reader.
