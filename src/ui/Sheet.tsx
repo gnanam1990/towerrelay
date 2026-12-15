@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 
 type Props = {
   title: string;
@@ -16,6 +16,8 @@ type Props = {
 export function Sheet({ title, open, onClose, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const trigger = useRef<Element | null>(null);
+  // Several sheets can be mounted on one screen; each needs its own title id.
+  const titleId = useId();
 
   useEffect(() => {
     const dialog = ref.current;
@@ -36,14 +38,14 @@ export function Sheet({ title, open, onClose, children }: Props) {
     <dialog
       ref={ref}
       className="sheet"
-      aria-labelledby="sheet-title"
+      aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
       }}
     >
       <div className="sheet-body">
-        <h2 id="sheet-title" className="section-title">
+        <h2 id={titleId} className="section-title">
           {title}
         </h2>
         {children}

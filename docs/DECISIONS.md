@@ -119,3 +119,25 @@ Each entry records the date, the alternatives considered, the rationale and the 
 **Context.** The browser check found that choosing "Change" on the second or third entry visit did nothing. `@openuidev/react-lang` 1.3.0 drops a bare `{ type, params }` action whose type is a declared library action.
 **Decision.** Renderers raise per-item actions as a step plan `{ steps: [{ type: "custom_action", name, params }] }`, which the runtime delivers to `onAction`. A component test picks the second visit and checks its id.
 **Consequences.** Each visit row reaches the host with its own id; generated programs are unchanged.
+
+## D17 · 2026-12-16 · Restoration model
+
+**Context.** R09 and R10 require visit-by-visit work records, a recorded return of service between visits, verification by every affected home, and no "all clear" while any home is waiting.
+**Decision.**
+- Work state lives per visit of the active approval (`pending`, `started`, `restored`, `failed`). Visits start in order, and a visit starts only after every earlier one records a return. "No return" pauses the job; recording the return later resumes it. "Complete" is accepted only when every visit has a return, and it opens verification.
+- Losing a needed entry permission during work pauses the job and blocks new starts, without superseding the approval or discarding completed visits. Regaining it resumes the job. While Paused, the manager may approve another feasible plan; that supersedes the paused approval, starts a fresh work log, and keeps the earlier visits linked to the plan they ran under (found in PR review).
+- Only the manager sees household answers and follow-ups. The crew sees the job and its phase, matching the PRD boundary for technicians (found in PR review).
+- Recovery votes, history and follow-ups are keyed by the approval, so a later plan never inherits earlier answers. A missing answer is "no reply", never restored. "Still out" opens one follow-up per home; "restored" resolves it. History is append-only.
+- Only the manager closes, and only at all homes confirmed. A "still out" answer after closing reopens verification and keeps the earlier close in the audit.
+- A crew offer, like a private limit, is retried once against the current revision after a 409, because it does not depend on other people's changes. Work actions are never retried automatically.
+- The demo seat route allows 120 seat openings per minute in its single shared bucket (D14), so a room of people trying the demo is not throttled.
+
+**Alternatives.**
+- One "done" flag per job instead of per-visit records. Rejected: R09 needs to know which visit failed and to stop the next one starting before the first is back.
+- Counting silence as restored after a timeout. Rejected: R10 forbids a false "all clear", so a missing answer stays "no reply".
+- Letting the crew close the case. Rejected: the PRD gives closing and follow-up to the manager, and the crew never sees household answers.
+- Superseding the approval when access is lost mid-job. Rejected for now: completed visits would lose their link to the approval they ran under. Pausing keeps that history.
+
+**Rationale.** Per-visit records keyed by approval are the smallest model that proves R09 and R10 in tests, keeps the audit append-only, and keeps household answers private.
+
+**Consequences.** Contact with a still-out home happens outside the app; the queue shows who needs a visit. A revised plan after a pause goes through the usual option, review and approval steps; the demo story does not script it, but `tests/recovery.test.ts` covers it.

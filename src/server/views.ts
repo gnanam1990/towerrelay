@@ -15,14 +15,14 @@ export function buildViewContext(projection: CaseProjection): ViewContext | null
   if (role === "resident") {
     const home = projection.home;
     if (!home) return null;
-    if (incident.phase === "Verifying" && home.affected) {
+    if (home.recovery.canAnswer) {
       return { ...base, panel: "recovery", allowedIds: [CHECK_ID], actions: ["openCheck"], feasibleIds: [] };
     }
     const slots = home.grants.map((grant) => grant.ref).slice(0, MAX_IDS);
     if (slots.length === 0) return null;
     return { ...base, panel: "access", allowedIds: slots, actions: ["pickSlot"], feasibleIds: [] };
   }
-  if (!["Draft", "Review", "Blocked", "Approved"].includes(incident.phase)) return null;
+  if (!["Draft", "Review", "Blocked", "Approved", "Paused"].includes(incident.phase)) return null;
   const feasibleIds = plan.choices.filter((choice) => choice.feasible).map((choice) => choice.optionId);
   if (feasibleIds.length === 0) {
     if (plan.choices.length === 0) return null;

@@ -49,7 +49,8 @@ export const PHASE_TEXT: Readonly<Record<string, string>> = {
   Review: "Planned service · review",
   Blocked: "Blocked · no plan fits",
   Approved: "Approved",
-  InProgress: "Work in progress",
+  Working: "Work in progress",
+  Paused: "Work paused",
   Verifying: "Checking homes",
   Closed: "Closed",
 };

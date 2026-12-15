@@ -1,0 +1,5 @@
+import { commandRoute } from "@/server/routes";
+
+export const dynamic = "force-dynamic";
+
+export const POST = commandRoute("work");

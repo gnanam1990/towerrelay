@@ -12,7 +12,8 @@ export async function POST(request: Request) {
   try {
     requireDemoMode(readEnv(), "Demo seats");
     requireSameOrigin(request, appOrigin());
-    throttle(clientKey(request, "seat"), 20);
+    // One shared bucket without a trusted proxy (D14), sized for a room of people trying the demo.
+    throttle(clientKey(request, "seat"), 120);
     const parsed = seatSchema.safeParse(await readJson(request));
     if (!parsed.success) throw new AppError("bad_request", "Choose manager, crew or a home.");
     const db = await appDb();

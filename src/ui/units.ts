@@ -11,6 +11,9 @@ export interface UnitStatus {
 /** Text, symbol and tone for one home in the manager's building view. Color is never the only signal. */
 export function unitStatus(unit: BuildingUnitView): UnitStatus {
   if (!unit.affected) return { symbol: "", label: "Not affected", tone: "idle" };
+  if (unit.recovery === "restored") return { symbol: "✓", label: "Service confirmed back", tone: "ok" };
+  if (unit.recovery === "still_out") return { symbol: "✕", label: "Still out · follow-up open", tone: "out" };
+  if (unit.recovery === "unknown") return { symbol: "?", label: "No reply yet", tone: "waiting" };
   if (unit.access === "withdrawn") return { symbol: "✕", label: "Planned · entry withdrawn", tone: "out" };
   if (unit.access === "requested") return { symbol: "?", label: "Planned · entry awaiting reply", tone: "waiting" };
   if (unit.access === "granted") return { symbol: "✓", label: "Planned · entry allowed", tone: "ok" };

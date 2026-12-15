@@ -12,7 +12,7 @@ function harborUnits(): BuildingUnitView[] {
   return Array.from({ length: 12 }, (_, index) => index + 1).flatMap((floor) =>
     ["A", "B", "C", "D"].map((position) => {
       const code = `${floor}${position}`;
-      return { code, floor, position, affected: AFFECTED.has(code), access: code === "7B" ? ("withdrawn" as const) : null };
+      return { code, floor, position, affected: AFFECTED.has(code), access: code === "7B" ? ("withdrawn" as const) : null, recovery: null };
     }),
   );
 }
