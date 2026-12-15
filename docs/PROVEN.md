@@ -83,3 +83,19 @@ Review follow-up on PR #3: map publication and case creation now run in one tran
 **Mock boundaries.** Pure functions; no database or model.
 
 **Open.** None for this module.
+
+## M05 · OpenUI decision panel (R05)
+
+| Step | Command | Result |
+|---|---|---|
+| Red | `pnpm vitest run tests/openui.contract.test.ts tests/decision-panel.test.tsx` before `server/generate.ts` and `ui/DecisionPanel.tsx` existed | both suites failed to load |
+| Green | same command | 2 files passed |
+| Route bundling | `pnpm build` with a route importing the generator | compiled; the first attempt failed because the client library used `createContext`, fixed by the renderer-free spec (D12) |
+| Full suite, lint, types | `pnpm test`, `pnpm lint`, `pnpm typecheck` | green, clean |
+| Browser, build, audit | CI `verify` job on the PR | see PR checks |
+
+**What this proves.** The system prompt comes from the library and the generation preamble. Each replay program parses with no errors, unresolved or orphaned statements and passes the validator. The validator refuses oversized, truncated or malformed output; a root other than `Panel`; components outside the panel's allowlist; references not in the request; a recommendation that is not feasible; unoffered or mismatched actions; URLs or markup in text; and trees over 40 nodes or 6 levels. Built-in `@OpenUrl` and `@ToAssistant` are refused by allowlist. A provider error or invalid output falls back to the replay program with a reason, and a revision that changes during generation returns 409. The rendered panel shows the host's figures, never the model's, and each action reaches the host as a typed event.
+
+**Mock boundaries.** The live model is a stub function; no network call is made in tests.
+
+**Open.** S1 live generation is unproven: there is no provider key on this machine. Replay is the default and is labelled in the UI.

@@ -24,11 +24,16 @@
     "check:release": "tsx scripts/check-release.ts"
   },
   "pnpm": {
-    "onlyBuiltDependencies": ["esbuild"],
-    "ignoredBuiltDependencies": ["@openuidev/lang-core"]
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ],
+    "ignoredBuiltDependencies": [
+      "@openuidev/lang-core"
+    ]
   },
   "dependencies": {
     "@electric-sql/pglite": "0.6.3",
+    "@openuidev/lang-core": "1.3.0",
     "@openuidev/react-lang": "1.3.0",
     "next": "16.4.6",
     "react": "19.2.3",

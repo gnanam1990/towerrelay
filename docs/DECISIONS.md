@@ -78,3 +78,10 @@ Each entry records the date, the alternatives considered, the rationale and the 
 **Alternatives.** Grant per option; grant per exact entry with a fingerprint.
 **Decision.** A grant reference binds unit, service, crew and an exact 15-minute entry. Its SHA-256 fingerprint is stored; an option that reuses a reference for anything else is refused with 409 and nothing is stored. Options that share an entry share its grant.
 **Consequences.** Withdrawing one visit leaves the others intact. A changed time always asks the household again.
+
+## D12 · 2026-12-16 · Replay layouts and the renderer-free spec
+
+**Context.** No Thesys or OpenUI key is available on the build machine, and the prompt, parser and validator run in Next route handlers, where React client modules cannot be imported.
+**Alternatives.** Hard-code React screens; ship a snapshot JSON schema; define the vocabulary once with `@openuidev/lang-core` and attach renderers separately.
+**Decision.** `src/ui/spec.ts` defines the five components and four actions with `@openuidev/lang-core` and no renderers; the server builds the system prompt and parser from it. `src/ui/library.tsx` (client) reuses the same schemas and actions with React renderers. `GENERATION_MODE=replay` (the default) serves hand-authored OpenUI Lang programs that pass the same validator as live output, and every panel is labelled "Replay layout · live data" so nobody mistakes it for live generation.
+**Consequences.** One vocabulary for model, validator and browser. Live generation (scenario S1) remains unproven until a key is supplied; the README says so.

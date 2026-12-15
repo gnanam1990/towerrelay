@@ -8,9 +8,12 @@ import { decisionLibrary, HostDataContext, type HostData } from "@/ui/library";
 
 const host: HostData = {
   options: {
-    ONE: { id: "ONE", label: "One visit", homes: 12, windows: "10:00–11:15", longest: 75, householdMinutes: 900, fits: false, reason: "limit" },
-    SPLIT: { id: "SPLIT", label: "Two visits", homes: 12, windows: "10:00–10:45, 14:00–14:45", longest: 45, householdMinutes: 1080, fits: true, reason: "" },
+    ONE: { id: "ONE", label: "One visit", homes: 12, windows: "10:00–11:15", longest: 75, householdMinutes: 900, visits: 1, fits: false, reason: "limit" },
+    SPLIT: { id: "SPLIT", label: "Two visits", homes: 12, windows: "10:00–10:45, 14:00–14:45", longest: 45, householdMinutes: 1080, visits: 2, fits: true, reason: "" },
   },
+  slots: {},
+  checks: {},
+  blocked: {},
 };
 
 const program = `root = Panel("Compare authorized plans", [cmp])
@@ -32,7 +35,7 @@ describe("OpenUI renderer smoke", () => {
     expect(screen.getByText("One visit")).toBeTruthy();
     expect(onAction).not.toHaveBeenCalled();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Review Two visits/ }));
+      fireEvent.click(screen.getByRole("button", { name: /Review two visits/i }));
     });
     expect(onAction).toHaveBeenCalledTimes(1);
     expect(onAction.mock.calls[0]?.[0]).toMatchObject({ type: "Review", params: { optionId: "SPLIT" } });
