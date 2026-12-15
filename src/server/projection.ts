@@ -251,7 +251,8 @@ export async function readProjection(db: Sql, ctx: SessionContext, incidentId: s
       }
     : undefined;
   let recovery: RecoveryView | undefined;
-  if (approvedPlan && verifying) {
+  // Household answers and follow-ups are the manager's alone; the crew sees only the job (PRD §3).
+  if (approvedPlan && verifying && role === "manager") {
     const counts = tally(approvedPlan.affected, votes);
     recovery = {
       total: counts.total,
@@ -261,7 +262,8 @@ export async function readProjection(db: Sql, ctx: SessionContext, incidentId: s
       followUps: await readFollowUps(db, approvedPlan),
     };
   }
-  const unitRecovery = (code: string): BuildingUnitView["recovery"] => (verifying && affected.has(code) ? (votes.get(code) ?? "unknown") : null);
+  const unitRecovery = (code: string): BuildingUnitView["recovery"] =>
+    role === "manager" && verifying && affected.has(code) ? (votes.get(code) ?? "unknown") : null;
   return {
     ...base,
     // Only the manager, who approves, sees why an option is rejected. The crew sees which options

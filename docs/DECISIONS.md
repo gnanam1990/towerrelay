@@ -126,6 +126,7 @@ Each entry records the date, the alternatives considered, the rationale and the 
 **Decision.**
 - Work state lives per visit of the active approval (`pending`, `started`, `restored`, `failed`). Visits start in order, and a visit starts only after every earlier one records a return. "No return" pauses the job; recording the return later resumes it. "Complete" is accepted only when every visit has a return, and it opens verification.
 - Losing a needed entry permission during work pauses the job and blocks new starts, without superseding the approval or discarding completed visits. Regaining it resumes the job.
+- Only the manager sees household answers and follow-ups. The crew sees the job and its phase, matching the PRD boundary for technicians (found in PR review).
 - Recovery votes, history and follow-ups are keyed by the approval, so a later plan never inherits earlier answers. A missing answer is "no reply", never restored. "Still out" opens one follow-up per home; "restored" resolves it. History is append-only.
 - Only the manager closes, and only at all homes confirmed. A "still out" answer after closing reopens verification and keeps the earlier close in the audit.
 - A crew offer, like a private limit, is retried once against the current revision after a 409, because it does not depend on other people's changes. Work actions are never retried automatically.

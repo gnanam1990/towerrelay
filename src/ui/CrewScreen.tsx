@@ -105,17 +105,18 @@ export function CrewScreen({ incidentId }: { incidentId: string }) {
                 <p className="muted">Waiting for the manager to approve a plan. Do not start work.</p>
               )}
             </section>
-            {projection.work && !projection.recovery ? (
+            {projection.work && !["Verifying", "Closed"].includes(projection.incident.phase) ? (
               <WorkLog work={projection.work} paused={projection.incident.phase === "Paused"} busy={busy !== null} onAction={work} />
             ) : null}
-            {projection.recovery ? (
+            {["Verifying", "Closed"].includes(projection.incident.phase) ? (
               <section className="card" aria-labelledby="verify-title">
                 <h2 id="verify-title" className="section-title">
-                  Household checks
+                  Job complete
                 </h2>
-                <p className="tabular">
-                  {projection.recovery.confirmed} of {projection.recovery.total} homes confirmed
-                  {projection.recovery.stillOut.length > 0 ? ` · still out: ${projection.recovery.stillOut.join(", ")}` : ""}
+                <p>
+                  {projection.incident.phase === "Closed"
+                    ? "The manager closed the case after every home confirmed."
+                    : "Homes are confirming their service. The manager follows up and will assign any return visit."}
                 </p>
               </section>
             ) : null}

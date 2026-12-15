@@ -58,7 +58,7 @@ test("the Harbor House story: withdrawal, LATE, ordered work, 10 of 12, close at
   await crew.getByRole("button", { name: "Start visit 2" }).click();
   await crew.getByRole("button", { name: "Service returned" }).click();
   await crew.getByRole("button", { name: "Mark the job complete" }).click();
-  await expect(crew.getByText(/0 of 12 homes confirmed/)).toBeVisible();
+  await expect(crew.getByRole("heading", { name: "Job complete" })).toBeVisible();
 
   for (let floor = 1; floor <= 11; floor += 1) {
     if (floor === 9) continue;

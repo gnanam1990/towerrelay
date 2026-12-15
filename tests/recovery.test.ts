@@ -144,6 +144,9 @@ describe("restoration", () => {
     expect(closes.rows).toHaveLength(1);
     const own = await readProjection(db, home("9B"), HARBOR.incidentId);
     expect(own.home?.recovery).toEqual({ status: "still_out", canAnswer: true });
+    const technician = await readProjection(db, crew(), HARBOR.incidentId);
+    expect(technician.recovery).toBeUndefined();
+    expect(technician.building?.units.every((unit) => unit.recovery === null)).toBe(true);
     expect(JSON.stringify(own)).not.toMatch(/12B|10B|stillOut|followUps/);
   });
 
