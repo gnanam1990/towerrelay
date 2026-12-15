@@ -1,0 +1,221 @@
+{
+  "synthetic": true,
+  "building": "Harbor House",
+  "zone": "Asia/Kolkata",
+  "date": "2026-12-18",
+  "units": [
+    "1A",
+    "1B",
+    "1C",
+    "1D",
+    "2A",
+    "2B",
+    "2C",
+    "2D",
+    "3A",
+    "3B",
+    "3C",
+    "3D",
+    "4A",
+    "4B",
+    "4C",
+    "4D",
+    "5A",
+    "5B",
+    "5C",
+    "5D",
+    "6A",
+    "6B",
+    "6C",
+    "6D",
+    "7A",
+    "7B",
+    "7C",
+    "7D",
+    "8A",
+    "8B",
+    "8C",
+    "8D",
+    "9A",
+    "9B",
+    "9C",
+    "9D",
+    "10A",
+    "10B",
+    "10C",
+    "10D",
+    "11A",
+    "11B",
+    "11C",
+    "11D",
+    "12A",
+    "12B",
+    "12C",
+    "12D"
+  ],
+  "groups": {
+    "ALL": [
+      "1A",
+      "1B",
+      "1C",
+      "1D",
+      "2A",
+      "2B",
+      "2C",
+      "2D",
+      "3A",
+      "3B",
+      "3C",
+      "3D",
+      "4A",
+      "4B",
+      "4C",
+      "4D",
+      "5A",
+      "5B",
+      "5C",
+      "5D",
+      "6A",
+      "6B",
+      "6C",
+      "6D",
+      "7A",
+      "7B",
+      "7C",
+      "7D",
+      "8A",
+      "8B",
+      "8C",
+      "8D",
+      "9A",
+      "9B",
+      "9C",
+      "9D",
+      "10A",
+      "10B",
+      "10C",
+      "10D",
+      "11A",
+      "11B",
+      "11C",
+      "11D",
+      "12A",
+      "12B",
+      "12C",
+      "12D"
+    ],
+    "B": [
+      "1B",
+      "2B",
+      "3B",
+      "4B",
+      "5B",
+      "6B",
+      "7B",
+      "8B",
+      "9B",
+      "10B",
+      "11B",
+      "12B"
+    ]
+  },
+  "service": "water",
+  "mapVersion": 1,
+  "crew": "demo-team",
+  "grantOwner": "7B",
+  "limitOwner": "5B",
+  "options": [
+    {
+      "id": "ALL",
+      "group": "ALL",
+      "windows": [
+        [
+          540,
+          630
+        ]
+      ],
+      "verifiedReturnBetween": false,
+      "initial": true,
+      "requiredGrants": [
+        "g540"
+      ]
+    },
+    {
+      "id": "ONE",
+      "group": "B",
+      "windows": [
+        [
+          600,
+          675
+        ]
+      ],
+      "verifiedReturnBetween": false,
+      "initial": true,
+      "requiredGrants": [
+        "g600"
+      ]
+    },
+    {
+      "id": "SPLIT",
+      "group": "B",
+      "windows": [
+        [
+          600,
+          645
+        ],
+        [
+          840,
+          885
+        ]
+      ],
+      "verifiedReturnBetween": true,
+      "initial": true,
+      "requiredGrants": [
+        "g600",
+        "g840"
+      ]
+    },
+    {
+      "id": "LATE",
+      "group": "B",
+      "windows": [
+        [
+          600,
+          645
+        ],
+        [
+          960,
+          1005
+        ]
+      ],
+      "verifiedReturnBetween": true,
+      "initial": false,
+      "requiredGrants": [
+        "g600",
+        "g960"
+      ]
+    }
+  ],
+  "windowUnit": "minutes from local midnight, end exclusive",
+  "grantRule": "Grant covers the first 15 minutes of entry at the indicated start for the same unit, crew, service and task. Later start requires a new grant.",
+  "recovery": {
+    "restored": [
+      "1B",
+      "2B",
+      "3B",
+      "4B",
+      "5B",
+      "6B",
+      "7B",
+      "8B",
+      "10B",
+      "11B"
+    ],
+    "still_out": [
+      "9B"
+    ],
+    "unknown": [
+      "12B"
+    ]
+  }
+}

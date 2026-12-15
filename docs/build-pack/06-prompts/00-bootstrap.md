@@ -1,0 +1,3 @@
+# Start TowerRelay
+
+I want to build TowerRelay for the Burn the Chat Application track. Read docs/build-pack/README.md, the repository rules, the context files and the PRD, technical design, test plan and UI spec. Check the existing workspace before editing. Keep real building data out. Begin M00 using docs/build-pack/06-prompts/M00-foundation.md. Start with the failing smoke tests and prove one genuine OpenUI action. Record what actually worked. Ask before any unapproved external actions. Use one module branch and one evidence-backed PR at a time. Stop after M00 and report readiness, actual tests, missing permissions and the next module.

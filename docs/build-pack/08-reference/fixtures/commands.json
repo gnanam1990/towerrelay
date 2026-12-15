@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "limit",
+    "minutes": 60,
+    "expectedRevision": 8
+  },
+  {
+    "kind": "approve",
+    "optionId": "SPLIT",
+    "mapVersion": 1,
+    "expectedRevision": 9
+  }
+]

@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "view-input",
+  "type": "object",
+  "properties": {
+    "revision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "panel": {
+      "enum": [
+        "comparison",
+        "access",
+        "recovery",
+        "blocked"
+      ]
+    },
+    "role": {
+      "enum": [
+        "resident",
+        "manager",
+        "crew"
+      ]
+    },
+    "allowedIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,64}$"
+      },
+      "maxItems": 12,
+      "uniqueItems": true
+    },
+    "actions": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "review",
+          "pickSlot",
+          "openCheck",
+          "requestOptions"
+        ]
+      },
+      "uniqueItems": true,
+      "maxItems": 4
+    }
+  },
+  "required": [
+    "revision",
+    "panel",
+    "role",
+    "allowedIds",
+    "actions"
+  ],
+  "additionalProperties": false
+}

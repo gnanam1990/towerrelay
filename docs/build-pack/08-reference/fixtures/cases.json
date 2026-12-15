@@ -1,0 +1,121 @@
+[
+  {
+    "caseId": "P1",
+    "cap": 120,
+    "includeLate": false,
+    "grants": [
+      "g540",
+      "g600",
+      "g840"
+    ],
+    "expected": "ONE"
+  },
+  {
+    "caseId": "P2",
+    "cap": 75,
+    "includeLate": false,
+    "grants": [
+      "g540",
+      "g600",
+      "g840"
+    ],
+    "expected": "ONE"
+  },
+  {
+    "caseId": "P3",
+    "cap": 74,
+    "includeLate": false,
+    "grants": [
+      "g540",
+      "g600",
+      "g840"
+    ],
+    "expected": "SPLIT"
+  },
+  {
+    "caseId": "P4",
+    "cap": 60,
+    "includeLate": false,
+    "grants": [
+      "g540",
+      "g600",
+      "g840"
+    ],
+    "expected": "SPLIT"
+  },
+  {
+    "caseId": "P5",
+    "cap": 45,
+    "includeLate": false,
+    "grants": [
+      "g540",
+      "g600",
+      "g840"
+    ],
+    "expected": "SPLIT"
+  },
+  {
+    "caseId": "P6",
+    "cap": 44,
+    "includeLate": false,
+    "grants": [
+      "g540",
+      "g600",
+      "g840"
+    ],
+    "expected": null
+  },
+  {
+    "caseId": "P7",
+    "cap": 40,
+    "includeLate": false,
+    "grants": [
+      "g540",
+      "g600",
+      "g840"
+    ],
+    "expected": null
+  },
+  {
+    "caseId": "P8",
+    "cap": null,
+    "includeLate": false,
+    "grants": [
+      "g540",
+      "g600",
+      "g840"
+    ],
+    "expected": "ONE"
+  },
+  {
+    "caseId": "P9",
+    "cap": 60,
+    "includeLate": false,
+    "grants": [
+      "g540",
+      "g600"
+    ],
+    "expected": null
+  },
+  {
+    "caseId": "P10",
+    "cap": 60,
+    "includeLate": true,
+    "grants": [
+      "g540",
+      "g600"
+    ],
+    "expected": null
+  },
+  {
+    "caseId": "P11",
+    "cap": 60,
+    "includeLate": true,
+    "grants": [
+      "g540",
+      "g600",
+      "g960"
+    ],
+    "expected": "LATE"
+  }
+]
