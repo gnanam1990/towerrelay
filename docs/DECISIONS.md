@@ -85,3 +85,10 @@ Each entry records the date, the alternatives considered, the rationale and the 
 **Alternatives.** Hard-code React screens; ship a snapshot JSON schema; define the vocabulary once with `@openuidev/lang-core` and attach renderers separately.
 **Decision.** `src/ui/spec.ts` defines the five components and four actions with `@openuidev/lang-core` and no renderers; the server builds the system prompt and parser from it. `src/ui/library.tsx` (client) reuses the same schemas and actions with React renderers. `GENERATION_MODE=replay` (the default) serves hand-authored OpenUI Lang programs that pass the same validator as live output, and every panel is labelled "Replay layout · live data" so nobody mistakes it for live generation.
 **Consequences.** One vocabulary for model, validator and browser. Live generation (scenario S1) remains unproven until a key is supplied; the README says so.
+
+## D13 · 2026-12-16 · One write path and seat cookies
+
+**Context.** Approvals, withdrawals and limits can race, and a judge runs manager, crew and home in one browser.
+**Alternatives.** Per-route handlers with their own checks; a single command pipeline. One session cookie per browser; one cookie per seat.
+**Decision.** Every write goes through `executeCommand`: lock the case row, authorize, dedupe on (member, Idempotency-Key) with a body hash, compare `expectedRevision`, apply, recompute the plan, then write the new revision, an audit event and the receipt in one transaction. The revision event is published only after commit. Sessions are HttpOnly cookies per seat (`tr_s_manager`, `tr_s_crew`, `tr_s_home`) chosen by the `x-tr-slot` header, so three roles can share a browser. Writes need a same-origin `Origin` and a double-submit CSRF token.
+**Consequences.** A stale or racing command fails with 409 and the current revision instead of overwriting. An approval that stops fitting after a withdrawal is superseded with "cancelled" notices; a fresh approval sends "changed" notices to homes that already heard about the plan. SSE carries only revision numbers; each client refetches its own projection.

@@ -14,7 +14,7 @@ export async function withTransaction<T>(db: Sql, work: (tx: Sql) => Promise<T>)
   return work(db);
 }
 
-const MIGRATIONS_DIR = path.join(process.cwd(), "db", "migrations");
+const MIGRATIONS_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), "db", "migrations");
 
 /** Applies every pending SQL migration in file-name order, each in its own transaction. */
 export async function migrate(db: PGlite, dir: string = MIGRATIONS_DIR): Promise<string[]> {
