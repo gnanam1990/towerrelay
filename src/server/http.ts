@@ -82,15 +82,21 @@ export function throttle(key: string, limit: number = MAX_WRITES, now: number = 
   if (windows.size > MAX_KEYS) {
     for (const [stale, times] of windows) if (times.every((time) => now - time >= WINDOW_MS)) windows.delete(stale);
   }
+  if (windows.size > MAX_KEYS && !windows.has(key)) throw new AppError("throttled", "The service is busy. Wait a moment.");
   const recent = (windows.get(key) ?? []).filter((time) => now - time < WINDOW_MS);
   if (recent.length >= limit) throw new AppError("throttled", "Too many requests in a minute. Wait a moment.");
   windows.set(key, [...recent, now]);
 }
 
-/** Best-effort client key for routes used before a session exists. */
+/**
+ * Client key for routes used before a session exists. Forwarding headers are client-controlled,
+ * so they count only when TRUST_PROXY=true says a trusted proxy sets them; otherwise all
+ * anonymous callers share one bucket per scope.
+ */
 export function clientKey(request: Request, scope: string): string {
-  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return `${scope}:${forwarded || request.headers.get("x-real-ip") || "local"}`;
+  if (process.env.TRUST_PROXY !== "true") return `${scope}:anonymous`;
+  const forwarded = request.headers.get("x-forwarded-for")?.split(",").pop()?.trim();
+  return `${scope}:${forwarded || "anonymous"}`;
 }
 
 /** Same-origin check for routes that run before a CSRF cookie exists. */

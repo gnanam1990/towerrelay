@@ -105,3 +105,4 @@ Each entry records the date, the alternatives considered, the rationale and the 
 - Cookies are `Secure` whenever the origin is HTTPS or the mode is production. Reset runs as a single shared operation.
 
 **Accepted risk.** Any committed change, including a private limit, advances the case revision that every member sees. This reveals that something changed, never what or whose.
+- Follow-up from the PR review: residents receive no plan options and see windows only for an approved plan that includes their home. Anonymous throttling ignores forwarding headers unless `TRUST_PROXY=true`, and the throttle map has a hard size bound.

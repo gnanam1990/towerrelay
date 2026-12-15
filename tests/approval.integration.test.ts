@@ -158,6 +158,11 @@ describe("coordination", () => {
     await run(home("5B"), { kind: "limit", expectedRevision: await revision(), minutes: 60 });
     const own = await readProjection(db, home("5B"), HARBOR.incidentId);
     expect(own.home).toMatchObject({ unitCode: "5B", limitMinutes: 60, affected: true });
+    expect(own.home?.windows).toEqual([]);
+    expect(own.plan.choices).toEqual([]);
+    await run(manager(), { kind: "approve", expectedRevision: await revision(), optionId: "SPLIT", mapVersion: 1 });
+    const scheduled = await readProjection(db, home("5B"), HARBOR.incidentId);
+    expect(scheduled.home?.windows).toEqual(["10:00–10:45", "14:00–14:45"]);
     const neighbour = await readProjection(db, home("6B"), HARBOR.incidentId);
     expect(neighbour.home).toMatchObject({ unitCode: "6B", limitMinutes: null });
     expect(JSON.stringify(neighbour)).not.toMatch(/5B|"minutes":60/);

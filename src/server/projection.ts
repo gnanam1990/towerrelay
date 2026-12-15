@@ -186,15 +186,18 @@ export async function readProjection(db: Sql, ctx: SessionContext, incidentId: s
       "SELECT kind, revision FROM notice WHERE incident_id = $1 AND unit_code = $2 ORDER BY id",
       [incidentId, consent.unitCode],
     );
+    // Residents see only the approved schedule for their own home: no options, no other homes,
+    // no rejection reasons and no windows before the manager approves.
+    const approved = approval ? byId.get(approval.optionId) : undefined;
+    const scheduled = approved?.affected.includes(consent.unitCode) ?? false;
     return {
       ...base,
-      // Residents see plan shapes, never other homes or rejection reasons.
-      plan: { recommended: result.recommended, rejections: {}, choices: choices.map((choice) => ({ ...choice, reason: "" })) },
+      plan: { recommended: null, rejections: {}, choices: [] },
       home: {
         unitCode: consent.unitCode,
         affected,
         limitMinutes: consent.limitMinutes,
-        windows: affected && focus ? focus.windows.map((window) => formatWindow(window)) : [],
+        windows: scheduled && approved ? approved.windows.map((window) => formatWindow(window)) : [],
         grants: consent.grants,
         notices: notices.rows,
       },
