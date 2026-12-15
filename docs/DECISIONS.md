@@ -106,3 +106,16 @@ Each entry records the date, the alternatives considered, the rationale and the 
 
 **Accepted risk.** Any committed change, including a private limit, advances the case revision that every member sees. This reveals that something changed, never what or whose.
 - Follow-up from the PR review: residents receive no plan options and see windows only for an approved plan that includes their home. Anonymous throttling ignores forwarding headers unless `TRUST_PROXY=true`, and the throttle map has a hard size bound.
+
+## D15 · 2026-12-16 · SVG building cutaway instead of WebGL
+
+**Context.** The UI spec asks for a building view that shows which homes are affected, works by keyboard and screen reader, and stays readable at 320 px.
+**Alternatives.** A WebGL or three.js tower; a CSS grid of divs; an SVG cutaway.
+**Decision.** An SVG cutaway, 12 floors by 4 homes, where each home is a focusable `role="button"` with `aria-pressed` and a label that states its status in words. Every status also has a symbol, so no state depends on color. A "Floor list" table offers the same homes and selection without the SVG.
+**Consequences.** No 3D dependency and no canvas accessibility gap. The view is static rather than rotatable, which suits a building of this size.
+
+## D16 · 2026-12-16 · Library actions through custom_action steps
+
+**Context.** The browser check found that choosing "Change" on the second or third entry visit did nothing. `@openuidev/react-lang` 1.3.0 drops a bare `{ type, params }` action whose type is a declared library action.
+**Decision.** Renderers raise per-item actions as a step plan `{ steps: [{ type: "custom_action", name, params }] }`, which the runtime delivers to `onAction`. A component test picks the second visit and checks its id.
+**Consequences.** Each visit row reaches the host with its own id; generated programs are unchanged.
