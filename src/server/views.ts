@@ -15,7 +15,7 @@ export function buildViewContext(projection: CaseProjection): ViewContext | null
   if (role === "resident") {
     const home = projection.home;
     if (!home) return null;
-    if (incident.phase === "Verifying" && home.affected) {
+    if (home.recovery.canAnswer) {
       return { ...base, panel: "recovery", allowedIds: [CHECK_ID], actions: ["openCheck"], feasibleIds: [] };
     }
     const slots = home.grants.map((grant) => grant.ref).slice(0, MAX_IDS);

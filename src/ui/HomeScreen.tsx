@@ -19,8 +19,18 @@ const NOTICE_TEXT: Readonly<Record<string, string>> = {
   cancelled: "The earlier schedule was cancelled. A new plan will follow.",
 };
 
+const DURING: readonly string[] = ["Working", "Paused"];
+const AFTER: readonly string[] = ["Verifying", "Closed"];
+
 function serviceName(projection: CaseProjection): string {
   return projection.incident.service.charAt(0).toUpperCase() + projection.incident.service.slice(1);
+}
+
+function scheduleLead(projection: CaseProjection): string {
+  const service = serviceName(projection);
+  if (AFTER.includes(projection.incident.phase)) return `${service} was off during:`;
+  if (DURING.includes(projection.incident.phase)) return `Work is under way. ${service} is off during:`;
+  return `${service} will be off during:`;
 }
 
 function Schedule({ home, projection }: { home: HomeView; projection: CaseProjection }) {
@@ -32,7 +42,9 @@ function Schedule({ home, projection }: { home: HomeView; projection: CaseProjec
       </h1>
       {home.windows.length > 0 ? (
         <>
-          <p className="lede">{serviceName(projection)} will be off during:</p>
+          <p className="lede">
+            {scheduleLead(projection)}
+          </p>
           <ul className="windows tabular">
             {home.windows.map((window) => (
               <li key={window}>{window}</li>
@@ -65,6 +77,7 @@ export function HomeScreen({ incidentId }: { incidentId: string }) {
   const { projection, state, lastSync, live, refresh } = useCase(SEAT, incidentId);
   const view = useDecisionView(SEAT, incidentId, projection?.incident.revision ?? null);
   const [slot, setSlot] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
 
@@ -111,7 +124,29 @@ export function HomeScreen({ incidentId }: { incidentId: string }) {
 
   const handleAction = (action: DecisionAction) => {
     if (action.name === "PickSlot") setSlot(action.id);
+    if (action.name === "OpenCheck") setChecking(true);
   };
+
+  const confirmRecovery = async (status: "restored" | "still_out") => {
+    setBusy(true);
+    try {
+      await apiWrite(SEAT, `/api/v1/incidents/${incidentId}/recovery`, "PUT", { expectedRevision: projection.incident.revision, status });
+      setMessage({
+        tone: "ok",
+        text: status === "restored" ? "Thank you. Your home is marked as back to normal." : "Thank you. The building team now has a follow-up for your home.",
+      });
+    } catch (error) {
+      const stale = error instanceof ApiError && error.status === 409;
+      setMessage({ tone: "error", text: stale ? "The case changed. The latest state is shown; answer again." : errorMessage(error) });
+    } finally {
+      setBusy(false);
+      setChecking(false);
+      await refresh();
+    }
+  };
+
+  const recoveryPanel = view.kind === "ready" && view.view.panel === "recovery";
+  const currentAnswer = home.recovery.status === "restored" ? "back to normal" : home.recovery.status === "still_out" ? "still out" : null;
 
   return (
     <>
@@ -124,16 +159,38 @@ export function HomeScreen({ incidentId }: { incidentId: string }) {
           </p>
         ) : null}
         {view.kind === "ready" ? (
-          <section className="card" aria-labelledby="access-title">
-            <h2 id="access-title" className="section-title">
-              Entry visits
+          <section className="card" aria-labelledby="panel-title">
+            <h2 id="panel-title" className="section-title">
+              {recoveryPanel ? "After the work" : "Entry visits"}
             </h2>
-            <p className="muted">The crew needs 15 minutes inside your home for each visit. Each answer is separate.</p>
-            <DecisionPanel view={view.view} host={hostData(projection)} onAction={handleAction} />
+            <p className="muted">
+              {recoveryPanel
+                ? currentAnswer
+                  ? `You said your ${projection.incident.service} is ${currentAnswer}. You can change this answer at any time.`
+                  : "The crew has finished. The case stays open until every affected home answers."
+                : "The crew needs 15 minutes inside your home for each visit. Each answer is separate."}
+            </p>
+            <DecisionPanel view={view.view} host={hostData(projection, home.recovery.status !== null)} onAction={handleAction} />
           </section>
         ) : null}
-        <PrivateLimit key={home.unitCode} current={home.limitMinutes} onConfirm={saveLimit} />
+        {DURING.includes(projection.incident.phase) || AFTER.includes(projection.incident.phase) ? null : (
+          <PrivateLimit key={home.unitCode} current={home.limitMinutes} onConfirm={saveLimit} />
+        )}
       </main>
+      <Sheet title={`Is your ${projection.incident.service} back?`} open={checking} onClose={() => setChecking(false)}>
+        <p>Answer for your own home only. If it is still out, the building team gets a follow-up straight away.</p>
+        <div className="sheet-actions">
+          <button type="button" className="pill" onClick={() => confirmRecovery("restored")} disabled={busy}>
+            Yes, it is back
+          </button>
+          <button type="button" className="pill pill-danger" onClick={() => confirmRecovery("still_out")} disabled={busy}>
+            Still out
+          </button>
+          <button type="button" className="pill pill-quiet" onClick={() => setChecking(false)} disabled={busy}>
+            Cancel
+          </button>
+        </div>
+      </Sheet>
       <Sheet title={grant ? `Entry visit ${grant.window}` : "Entry visit"} open={grant !== null} onClose={() => setSlot(null)}>
         {grant ? (
           <>

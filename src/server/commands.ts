@@ -9,6 +9,7 @@ import { AppError, badRequest, forbidden, notFound } from "./errors";
 import { publish } from "./events";
 import { assertMapCurrent, loadIncident, registerOption, type Incident, type Phase } from "./incidents";
 import { loadPlan } from "./plan";
+import { closeCase, recordRecovery, recordWork, workPhaseAfterChange } from "./recovery";
 
 const REF = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 const REVISION = z.number().int().min(0);
@@ -19,6 +20,9 @@ export const commandSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("limit"), expectedRevision: REVISION, minutes: z.number().int().min(1).max(1440).nullable() }).strict(),
   z.object({ kind: z.literal("access"), expectedRevision: REVISION, grantRef: REF, status: z.enum(["granted", "withdrawn"]) }).strict(),
   z.object({ kind: z.literal("approve"), expectedRevision: REVISION, optionId: REF, mapVersion: z.number().int().min(0) }).strict(),
+  z.object({ kind: z.literal("work"), expectedRevision: REVISION, ordinal: z.number().int().min(0).max(3), action: z.enum(["start", "restored", "pause", "complete"]) }).strict(),
+  z.object({ kind: z.literal("recovery"), expectedRevision: REVISION, status: z.enum(["restored", "still_out"]) }).strict(),
+  z.object({ kind: z.literal("close"), expectedRevision: REVISION }).strict(),
   z
     .object({
       kind: z.literal("option"),
@@ -52,6 +56,9 @@ const ACTION_FOR: Readonly<Record<CommandKind, Action>> = {
   access: "access",
   approve: "approve",
   option: "option",
+  work: "work",
+  recovery: "recovery",
+  close: "close",
 };
 
 const KEY = /^[A-Za-z0-9_-]{1,128}$/;
@@ -104,6 +111,7 @@ const PLANNING: readonly Phase[] = ["Draft", "Review", "Blocked"];
 async function nextPhase(tx: Sql, incident: Incident, plan: PlanResult, revision: number): Promise<Phase> {
   const replanned: Phase = plan.recommended ? "Review" : "Blocked";
   if (PLANNING.includes(incident.phase)) return incident.options.length === 0 ? "Draft" : replanned;
+  if (incident.phase === "Working" || incident.phase === "Paused") return workPhaseAfterChange(tx, incident);
   if (incident.phase !== "Approved") return incident.phase;
   const approval = await activeApproval(tx, incident.id);
   const stillFits = approval !== null && plan.choices.some((choice) => choice.optionId === approval.optionId && choice.feasible);
@@ -161,6 +169,12 @@ async function apply(tx: Sql, ctx: SessionContext, incident: Incident, command: 
       break;
     case "approve":
       return approve(tx, ctx, incident, command, revision);
+    case "work":
+      return recordWork(tx, incident, command.ordinal, command.action, revision);
+    case "recovery":
+      return recordRecovery(tx, ctx, incident, command.status, revision);
+    case "close":
+      return closeCase(tx, incident);
   }
   const updated = await loadIncident(tx, incident.id);
   return nextPhase(tx, updated, await loadPlan(tx, updated), revision);

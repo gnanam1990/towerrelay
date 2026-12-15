@@ -8,6 +8,7 @@ import { useDecisionView } from "@/client/useDecisionView";
 import type { CaseProjection, ChoiceView } from "@/server/projection";
 import { AppHeader, SignedOut } from "./AppHeader";
 import { DecisionPanel, type DecisionAction } from "./DecisionPanel";
+import { FollowUp } from "./FollowUp";
 import { Impact } from "./Impact";
 import { Sheet } from "./Sheet";
 
@@ -30,6 +31,27 @@ function ApprovalCard({ projection }: { projection: CaseProjection }) {
         {choice?.windows} · {approval.affectedCount} homes notified · revision {approval.revision} ·{" "}
         {new Date(approval.approvedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
       </p>
+    </section>
+  );
+}
+
+function WorkSummary({ projection }: { projection: CaseProjection }) {
+  const windows = projection.work?.windows ?? [];
+  const done = windows.filter((window) => window.state === "restored").length;
+  const paused = projection.incident.phase === "Paused";
+  return (
+    <section className="card" aria-labelledby="progress-title">
+      <h2 id="progress-title" className="section-title">
+        Work progress
+      </h2>
+      <p className="tabular">
+        {done} of {windows.length} visits with service returned
+      </p>
+      {paused ? (
+        <p className="notice notice-error" role="status">
+          Work is paused: service did not return after a visit, or an entry permission changed. The crew cannot start the next visit until this is resolved.
+        </p>
+      ) : null}
     </section>
   );
 }
@@ -97,6 +119,19 @@ export function ManagerScreen({ incidentId }: Props) {
     }
   };
 
+  const closeCase = async () => {
+    setBusy(true);
+    try {
+      await apiWrite(SEAT, `/api/v1/incidents/${incidentId}/close`, "POST", { expectedRevision: projection.incident.revision });
+      setNotice({ tone: "ok", text: "Case closed. Every affected home confirmed service is back." });
+    } catch (error) {
+      setNotice({ tone: "error", text: errorMessage(error) });
+    } finally {
+      setBusy(false);
+      await refresh();
+    }
+  };
+
   const focus = projection.building?.focusOptionId;
   const focusLabel = projection.plan.choices.find((choice) => choice.optionId === focus)?.label ?? null;
 
@@ -116,7 +151,12 @@ export function ManagerScreen({ incidentId }: Props) {
                 {notice.text}
               </p>
             ) : null}
+            {projection.recovery ? (
+              <FollowUp recovery={projection.recovery} closed={projection.incident.phase === "Closed"} busy={busy} onClose={closeCase} />
+            ) : null}
             <ApprovalCard projection={projection} />
+            {projection.work && !projection.recovery ? <WorkSummary projection={projection} /> : null}
+            {view.kind === "none" && !["Draft", "Review", "Blocked"].includes(projection.incident.phase) ? null : (
             <section className="card" aria-labelledby="compare-title">
               <h2 id="compare-title" className="sr-only">
                 Decision
@@ -137,6 +177,7 @@ export function ManagerScreen({ incidentId }: Props) {
               )}
               {view.kind === "ready" && view.fallback ? <p className="muted small">The live layout was unavailable, so the replay layout is shown.</p> : null}
             </section>
+            )}
           </div>
         </div>
       </main>

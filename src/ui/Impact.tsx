@@ -14,12 +14,27 @@ type Props = {
 
 type Mode = "cutaway" | "list";
 
+const PLANNING_LEGEND = [
+  { tone: "planned", symbol: "•", label: "Planned interruption" },
+  { tone: "ok", symbol: "✓", label: "Entry allowed" },
+  { tone: "waiting", symbol: "?", label: "Awaiting reply" },
+  { tone: "out", symbol: "✕", label: "Entry withdrawn" },
+] as const;
+
+const RECOVERY_LEGEND = [
+  { tone: "ok", symbol: "✓", label: "Confirmed back" },
+  { tone: "out", symbol: "✕", label: "Still out" },
+  { tone: "waiting", symbol: "?", label: "No reply yet" },
+] as const;
+
 /** The manager's left panel: impact summary, cutaway or floor list, legend and the selected home. */
 export function Impact({ units, floors, focusLabel }: Props) {
   const [mode, setMode] = useState<Mode>("cutaway");
   const [selected, setSelected] = useState<string | null>(null);
   const affected = units.filter((unit) => unit.affected).length;
   const chosen = units.find((unit) => unit.code === selected) ?? null;
+  const verifying = units.some((unit) => unit.recovery !== null);
+  const legend = verifying ? RECOVERY_LEGEND : PLANNING_LEGEND;
 
   return (
     <section className="impact" aria-labelledby="impact-title">
@@ -52,18 +67,11 @@ export function Impact({ units, floors, focusLabel }: Props) {
         )}
       </p>
       <ul className="legend" aria-label="Legend">
-        <li>
-          <span className="swatch tone-planned">•</span> Planned interruption
-        </li>
-        <li>
-          <span className="swatch tone-ok">✓</span> Entry allowed
-        </li>
-        <li>
-          <span className="swatch tone-waiting">?</span> Awaiting reply
-        </li>
-        <li>
-          <span className="swatch tone-out">✕</span> Entry withdrawn
-        </li>
+        {legend.map((item) => (
+          <li key={item.label}>
+            <span className={`swatch tone-${item.tone}`}>{item.symbol}</span> {item.label}
+          </li>
+        ))}
       </ul>
     </section>
   );

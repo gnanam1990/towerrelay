@@ -7,6 +7,8 @@ import { FIXTURE_OPTIONS, fixtureOptionInput } from "@/domain/fixtures";
 import { formatWindow } from "@/domain/time";
 import { AppHeader, SignedOut } from "./AppHeader";
 import { Impact } from "./Impact";
+import { WorkLog } from "./WorkLog";
+import type { WorkAction } from "@/domain/recovery";
 
 const SEAT: Seat = "crew";
 
@@ -37,11 +39,37 @@ export function CrewScreen({ incidentId }: { incidentId: string }) {
     if (!option) return;
     setBusy(id);
     try {
-      await apiWrite(SEAT, `/api/v1/incidents/${incidentId}/options`, "POST", { expectedRevision: projection.incident.revision, option: fixtureOptionInput(option) });
+      // An offer is independent of other people's changes, so a stale revision is retried once.
+      const send = (revision: number) => apiWrite(SEAT, `/api/v1/incidents/${incidentId}/options`, "POST", { expectedRevision: revision, option: fixtureOptionInput(option) });
+      try {
+        await send(projection.incident.revision);
+      } catch (error) {
+        if (!(error instanceof ApiError && error.status === 409 && error.body.currentRevision !== undefined)) throw error;
+        await send(error.body.currentRevision);
+      }
       setMessage({ tone: "ok", text: `Option ${id} offered. Homes that need a visit are asked separately.` });
     } catch (error) {
       const stale = error instanceof ApiError && error.status === 409;
       setMessage({ tone: "error", text: stale ? "The case changed. The latest state is shown; offer again if still needed." : errorMessage(error) });
+    } finally {
+      setBusy(null);
+      await refresh();
+    }
+  };
+
+  const work = async (ordinal: number, action: WorkAction) => {
+    setBusy(`work-${ordinal}-${action}`);
+    try {
+      await apiWrite(SEAT, `/api/v1/incidents/${incidentId}/work`, "POST", { expectedRevision: projection.incident.revision, ordinal, action });
+      const text: Record<WorkAction, string> = {
+        start: `Visit ${ordinal + 1} started.`,
+        restored: `Service return recorded for visit ${ordinal + 1}.`,
+        pause: `Visit ${ordinal + 1} paused. The manager can see the job is on hold.`,
+        complete: "Job complete. Affected homes are now asked to confirm their service.",
+      };
+      setMessage({ tone: "ok", text: text[action] });
+    } catch (error) {
+      setMessage({ tone: "error", text: errorMessage(error) });
     } finally {
       setBusy(null);
       await refresh();
@@ -77,6 +105,20 @@ export function CrewScreen({ incidentId }: { incidentId: string }) {
                 <p className="muted">Waiting for the manager to approve a plan. Do not start work.</p>
               )}
             </section>
+            {projection.work && !projection.recovery ? (
+              <WorkLog work={projection.work} paused={projection.incident.phase === "Paused"} busy={busy !== null} onAction={work} />
+            ) : null}
+            {projection.recovery ? (
+              <section className="card" aria-labelledby="verify-title">
+                <h2 id="verify-title" className="section-title">
+                  Household checks
+                </h2>
+                <p className="tabular">
+                  {projection.recovery.confirmed} of {projection.recovery.total} homes confirmed
+                  {projection.recovery.stillOut.length > 0 ? ` · still out: ${projection.recovery.stillOut.join(", ")}` : ""}
+                </p>
+              </section>
+            ) : null}
             <section className="card" aria-labelledby="entries-title">
               <h2 id="entries-title" className="section-title">
                 Entry answers

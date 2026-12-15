@@ -132,3 +132,19 @@ Review follow-up on PR #3: map publication and case creation now run in one tran
 **Mock boundaries.** E2E runs against the real production build with PGlite in memory and replay layouts.
 
 **Open.** Visual review at 320 px was done by CSS rules and a manual check, not by screenshot diffs.
+
+## M08 · Restoration (R09, R10)
+
+| Step | Command | Result |
+|---|---|---|
+| Red | `pnpm vitest run tests/recovery.test.ts` before `domain/recovery.ts` existed | `Cannot find package '@/domain/recovery'` |
+| Green | `pnpm vitest run` | 14 files, 174 tests passed |
+| End to end | `pnpm build` then `E2E_SKIP_BUILD=1 pnpm exec playwright test`, twice | 6 passed both times, including the full Harbor House story |
+| Lint, types, audit | `pnpm lint`, `pnpm typecheck`, `pnpm audit --prod` | clean, no known vulnerabilities |
+| Visual check | Playwright screenshots at 1440, 375 and 320 px | crew work log, manager follow-up queue, household check and sheet reviewed; no clipping at 320 px |
+
+**What this proves.** Work cannot start before approval or from a manager or resident. The second visit cannot start before the first records a return; completion is refused while any visit lacks one; a failed return pauses the job and blocks the next start. A withdrawal mid-job pauses work and keeps completed visits. Homes outside the plan cannot answer, and nobody can answer before completion. With 10 restored, 9B still out and 12B silent, 9B has a follow-up, 12B is "no reply", and closing fails at 10 and at 11 confirmations. Closing succeeds only at 12 of 12. A later "still out" from 9B reopens the case with history `restored, still_out` and the earlier close still in the audit. A resident's projection never names another home.
+
+**Mock boundaries.** PGlite in memory for unit tests. The e2e drives the real production build; household answers go through the real demo seat, CSRF and idempotency path.
+
+**Found while testing.** The e2e helper ignored a 429 from the seat route and sent 9B's answer as 11B. The helper now fails on any seat error, and the shared demo seat bucket was raised (D17).

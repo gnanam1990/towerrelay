@@ -6,6 +6,9 @@ import type { Sql } from "./db";
 import { notFound } from "./errors";
 import { loadIncident, type Phase, type WorkOption } from "./incidents";
 import { loadPlan } from "./plan";
+import type { Vote, WindowState } from "@/domain/recovery";
+import { tally } from "@/domain/recovery";
+import { currentApproval, readFollowUps, readVotes, readWorkStates, type FollowUpView } from "./recovery";
 
 export interface UnitEntry {
   readonly code: string;
@@ -72,6 +75,20 @@ export interface BuildingUnitView {
   readonly position: string;
   readonly affected: boolean;
   readonly access: "requested" | "granted" | "withdrawn" | null;
+  /** During verification only: the home's answer, or unknown when it has not replied. */
+  readonly recovery: Vote | "unknown" | null;
+}
+
+export interface WorkView {
+  readonly windows: readonly { readonly ordinal: number; readonly window: string; readonly state: WindowState }[];
+}
+
+export interface RecoveryView {
+  readonly total: number;
+  readonly confirmed: number;
+  readonly stillOut: readonly string[];
+  readonly unknown: readonly string[];
+  readonly followUps: readonly FollowUpView[];
 }
 
 export interface HomeView {
@@ -81,6 +98,7 @@ export interface HomeView {
   readonly windows: readonly string[];
   readonly grants: readonly OwnGrant[];
   readonly notices: readonly { kind: string; revision: number }[];
+  readonly recovery: { readonly status: Vote | null; readonly canAnswer: boolean };
 }
 
 export interface CaseProjection {
@@ -100,6 +118,10 @@ export interface CaseProjection {
   readonly approval: ApprovalView | null;
   /** Managers and crew only. */
   readonly building?: { readonly floors: number; readonly positions: readonly string[]; readonly units: readonly BuildingUnitView[]; readonly focusOptionId: string | null };
+  /** Managers and crew only, once a plan is approved. */
+  readonly work?: WorkView;
+  /** Managers and crew only, during verification. */
+  readonly recovery?: RecoveryView;
   /** Residents only: their own home and nothing else. */
   readonly home?: HomeView;
 }
@@ -143,6 +165,9 @@ export async function readProjection(db: Sql, ctx: SessionContext, incidentId: s
   const focusId = approval?.optionId ?? result.recommended;
   const focus = focusId ? byId.get(focusId) : undefined;
   const role = ctx.membership.role;
+  const approvedPlan = approval ? await currentApproval(db, incident) : null;
+  const verifying = incident.phase === "Verifying" || incident.phase === "Closed";
+  const votes = approvedPlan && verifying ? await readVotes(db, approvedPlan) : new Map<string, Vote>();
 
   const choices: ChoiceView[] = result.choices.flatMap((choice) => {
     const option = byId.get(choice.optionId);
@@ -200,6 +225,10 @@ export async function readProjection(db: Sql, ctx: SessionContext, incidentId: s
         windows: scheduled && approved ? approved.windows.map((window) => formatWindow(window)) : [],
         grants: consent.grants,
         notices: notices.rows,
+        recovery: {
+          status: consent.unitCode ? (votes.get(consent.unitCode) ?? null) : null,
+          canAnswer: verifying && scheduled,
+        },
       },
     };
   }
@@ -212,6 +241,27 @@ export async function readProjection(db: Sql, ctx: SessionContext, incidentId: s
     if (needed || !accessByUnit.has(row.unitCode)) accessByUnit.set(row.unitCode, row.status);
   }
   const affected = new Set(focus?.affected ?? []);
+  const work: WorkView | undefined = approvedPlan
+    ? {
+        windows: (await readWorkStates(db, approvedPlan)).map((state, ordinal) => ({
+          ordinal,
+          window: formatWindow(approvedPlan.windows[ordinal] ?? [0, 0]),
+          state,
+        })),
+      }
+    : undefined;
+  let recovery: RecoveryView | undefined;
+  if (approvedPlan && verifying) {
+    const counts = tally(approvedPlan.affected, votes);
+    recovery = {
+      total: counts.total,
+      confirmed: counts.confirmed.length,
+      stillOut: counts.stillOut,
+      unknown: counts.unknown,
+      followUps: await readFollowUps(db, approvedPlan),
+    };
+  }
+  const unitRecovery = (code: string): BuildingUnitView["recovery"] => (verifying && affected.has(code) ? (votes.get(code) ?? "unknown") : null);
   return {
     ...base,
     // Only the manager, who approves, sees why an option is rejected. The crew sees which options
@@ -224,7 +274,14 @@ export async function readProjection(db: Sql, ctx: SessionContext, incidentId: s
       floors: Math.max(...directory.units.map((unit) => unit.floor)),
       positions: [...new Set(directory.units.map((unit) => unit.position))].sort(),
       focusOptionId: focusId ?? null,
-      units: directory.units.map((unit) => ({ ...unit, affected: affected.has(unit.code), access: accessByUnit.get(unit.code) ?? null })),
+      units: directory.units.map((unit) => ({
+        ...unit,
+        affected: affected.has(unit.code),
+        access: accessByUnit.get(unit.code) ?? null,
+        recovery: unitRecovery(unit.code),
+      })),
     },
+    ...(work ? { work } : {}),
+    ...(recovery ? { recovery } : {}),
   };
 }

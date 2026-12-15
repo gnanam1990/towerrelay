@@ -119,3 +119,16 @@ Each entry records the date, the alternatives considered, the rationale and the 
 **Context.** The browser check found that choosing "Change" on the second or third entry visit did nothing. `@openuidev/react-lang` 1.3.0 drops a bare `{ type, params }` action whose type is a declared library action.
 **Decision.** Renderers raise per-item actions as a step plan `{ steps: [{ type: "custom_action", name, params }] }`, which the runtime delivers to `onAction`. A component test picks the second visit and checks its id.
 **Consequences.** Each visit row reaches the host with its own id; generated programs are unchanged.
+
+## D17 · 2026-12-16 · Restoration model
+
+**Context.** R09 and R10 require visit-by-visit work records, a recorded return of service between visits, verification by every affected home, and no "all clear" while any home is waiting.
+**Decision.**
+- Work state lives per visit of the active approval (`pending`, `started`, `restored`, `failed`). Visits start in order, and a visit starts only after every earlier one records a return. "No return" pauses the job; recording the return later resumes it. "Complete" is accepted only when every visit has a return, and it opens verification.
+- Losing a needed entry permission during work pauses the job and blocks new starts, without superseding the approval or discarding completed visits. Regaining it resumes the job.
+- Recovery votes, history and follow-ups are keyed by the approval, so a later plan never inherits earlier answers. A missing answer is "no reply", never restored. "Still out" opens one follow-up per home; "restored" resolves it. History is append-only.
+- Only the manager closes, and only at all homes confirmed. A "still out" answer after closing reopens verification and keeps the earlier close in the audit.
+- A crew offer, like a private limit, is retried once against the current revision after a 409, because it does not depend on other people's changes. Work actions are never retried automatically.
+- The demo seat route allows 120 seat openings per minute in its single shared bucket (D14), so a room of people trying the demo is not throttled.
+
+**Consequences.** Contact with a still-out home happens outside the app; the queue shows who needs a visit. Revised remaining scope after a pause goes through a new option and approval, which the demo does not script.
