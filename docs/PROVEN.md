@@ -99,3 +99,19 @@ Review follow-up on PR #3: map publication and case creation now run in one tran
 **Mock boundaries.** The live model is a stub function; no network call is made in tests.
 
 **Open.** S1 live generation is unproven: there is no provider key on this machine. Replay is the default and is labelled in the UI.
+
+## M06 · Coordination (R06, R07)
+
+| Step | Command | Result |
+|---|---|---|
+| Red | `pnpm vitest run tests/approval.integration.test.ts` before `server/commands.ts` existed | `Cannot find package '@/server/commands'` |
+| Green | `pnpm vitest run tests/approval.integration.test.ts tests/api.integration.test.ts` | 2 files, 19 tests passed |
+| Production build | `pnpm build` | 13 API routes compiled, no warnings |
+| Full suite, lint, types | `pnpm test`, `pnpm lint`, `pnpm typecheck` | 12 files, 154 tests, clean |
+| Browser, audit | CI `verify` job on the PR | see PR checks |
+
+**What this proves.** A private 60-minute limit moves the recommendation from ONE to SPLIT, and a 40-minute limit blocks the case, with neither figure in the manager's projection. An exact retry returns the original receipt and records one event and one set of notices; a reused key with another body is refused. A stale revision returns 409 with the current revision. In a race between an approval and a withdrawal at the same revision, exactly one wins. A withdrawal supersedes the approved SPLIT and sends cancellations, an old approval cannot revive it, and LATE with a fresh grant is approved with "changed" notices (12 planned, 12 cancelled, 12 changed). Only managers approve. A resident's projection holds only their own home. Over HTTP, a missing cookie gives 401, a foreign origin or missing CSRF token gives 403, and the view route serves a validated replay panel for the current revision and 409 for an old one.
+
+**Mock boundaries.** PGlite in memory. Route handlers are called directly with `Request` objects; SSE delivery is exercised through the in-process bus.
+
+**Open.** Single-process event bus: a multi-instance deployment would need Postgres LISTEN/NOTIFY. Throttling is per process.

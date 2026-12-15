@@ -20,9 +20,11 @@ describe("server environment", () => {
     expect(() => readEnv({ APP_MODE: "production", DEMO_RESET_ENABLED: "true" })).toThrow(EnvError);
   });
 
-  it("defaults to demo mode with replay generation", () => {
+  it("fails closed: production mode, no reset and replay generation by default", () => {
     const env = readEnv({});
-    expect(env.appMode).toBe("demo");
+    expect(env.appMode).toBe("production");
+    expect(env.demoResetEnabled).toBe(false);
+    expect(() => requireDemoMode(env, "Demo seats")).toThrow(DemoModeRequiredError);
     expect(env.generationMode).toBe("replay");
     expect(env.hasModelKey).toBe(false);
   });
