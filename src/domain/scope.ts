@@ -43,7 +43,7 @@ export function resolveScope(topology: Topology, mapVersion: number, group: stri
   if (mapVersion !== topology.mapVersion) {
     throw new ScopeError("stale_map", `Map version ${mapVersion} does not match the verified map version ${topology.mapVersion}.`);
   }
-  const members = topology.groups[group];
+  const members = Object.hasOwn(topology.groups, group) ? topology.groups[group] : undefined;
   if (!members) throw new ScopeError("unknown_group", `Unknown group ${group}.`);
   return [...members];
 }

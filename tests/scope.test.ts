@@ -3,11 +3,12 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import harbor from "../docs/build-pack/08-reference/fixtures/harbor.json";
 import { createMembership, issueInvite, redeemInvite, resolveSession, type MembershipInput, type SessionContext } from "@/server/auth";
 import { createBuilding } from "@/server/buildings";
-import { createDb } from "@/server/db";
+import { createDb, withTransaction } from "@/server/db";
 import { resolveScope, validateTopology, type Topology } from "@/domain/scope";
 import { formatMinutes, toUtcIso } from "@/domain/time";
 import {
   assertMapCurrent,
+  createIncident,
   createReport,
   detachReport,
   linkReport,
@@ -61,6 +62,11 @@ describe("scope resolution", () => {
     expect(() => resolveScope(topology, 1, "C")).toThrow(/unknown group/i);
     expect(() => resolveScope(topology, 2, "B")).toThrow(/map version/i);
   });
+
+  it("does not resolve inherited object keys as groups", () => {
+    expect(() => resolveScope(topology, 1, "constructor")).toThrow(/unknown group/i);
+    expect(() => resolveScope(topology, 1, "__proto__")).toThrow(/unknown group/i);
+  });
 });
 
 describe("time display", () => {
@@ -68,6 +74,12 @@ describe("time display", () => {
     expect(formatMinutes(600)).toBe("10:00");
     expect(formatMinutes(885)).toBe("14:45");
     expect(toUtcIso("2026-12-18", 600, "Asia/Kolkata")).toBe("2026-12-18T04:30:00.000Z");
+  });
+
+  it("rejects a local time that is repeated or skipped by a clock change", () => {
+    expect(() => toUtcIso("2026-11-01", 90, "America/New_York")).toThrow(/ambiguous or missing/);
+    expect(() => toUtcIso("2026-03-08", 150, "America/New_York")).toThrow(/ambiguous or missing/);
+    expect(toUtcIso("2026-11-01", 180, "America/New_York")).toBe("2026-11-01T08:00:00.000Z");
   });
 
   it("rejects minutes outside the day", () => {
@@ -139,6 +151,30 @@ describe("incident intake", () => {
     const row = await db.query<{ incident_id: string | null; detached_at: Date | null }>("SELECT incident_id, detached_at FROM report WHERE id = $1", [report.id]);
     expect(row.rows[0]?.incident_id).toBe(HARBOR.incidentId);
     expect(row.rows[0]?.detached_at).not.toBeNull();
+    await linkReport(db, manager, HARBOR.incidentId, report.id);
+    const events = await db.query<{ action: string }>("SELECT action FROM report_link_event WHERE report_id = $1 ORDER BY id", [report.id]);
+    expect(events.rows.map((event) => event.action)).toEqual(["linked", "detached", "linked"]);
+  });
+
+  it("creates no case when one of its reports cannot be linked", async () => {
+    const resident = await sessionFor({ buildingId: HARBOR.buildingId, role: "resident", unitCode: "3B" });
+    const manager = await sessionFor({ buildingId: HARBOR.buildingId, role: "manager" });
+    const { report } = await createReport(db, resident, { service: "water", category: "no_water" });
+    const input = { id: "inc-partial", service: "water", mapVersion: 1, crew: HARBOR.crew, title: "Partial", localDate: "2026-12-19", reportIds: [report.id, "missing"] };
+    await expect(createIncident(db, manager, input)).rejects.toMatchObject({ status: 404 });
+    const left = await db.query("SELECT id FROM incident WHERE id = 'inc-partial'");
+    expect(left.rows).toHaveLength(0);
+  });
+
+  it("rolls back every write when a step inside a transaction fails", async () => {
+    await expect(
+      withTransaction(db, async (tx) => {
+        await tx.query("INSERT INTO service_map (building_id, service, map_version, verified_by) VALUES ('qc', 'power', 1, 'test')");
+        throw new Error("edge insert failed");
+      }),
+    ).rejects.toThrow("edge insert failed");
+    const header = await db.query("SELECT 1 FROM service_map WHERE building_id = 'qc' AND service = 'power'");
+    expect(header.rows).toHaveLength(0);
   });
 
   it("refuses to link a report from another property", async () => {

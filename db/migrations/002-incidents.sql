@@ -48,6 +48,15 @@ CREATE TABLE report (
   FOREIGN KEY (building_id, author_unit) REFERENCES unit (building_id, code)
 );
 
+-- Every link and detach is kept, so relinking a report never erases where it was before.
+CREATE TABLE report_link_event (
+  id          serial PRIMARY KEY,
+  report_id   text NOT NULL REFERENCES report (id),
+  incident_id text NOT NULL REFERENCES incident (id),
+  action      text NOT NULL CHECK (action IN ('linked', 'detached')),
+  at          timestamptz NOT NULL DEFAULT now()
+);
+
 -- Options are immutable once registered. A revised option is a new id.
 CREATE TABLE work_option (
   incident_id     text NOT NULL REFERENCES incident (id),

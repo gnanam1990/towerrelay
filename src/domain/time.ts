@@ -43,10 +43,11 @@ export function toUtcIso(localDate: string, minutes: number, zone: string): stri
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(localDate);
   if (!match) throw new RangeError(`Invalid local date ${localDate}.`);
   const naive = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])) + minutes * 60_000;
-  const firstGuess = naive - zoneOffsetMinutes(new Date(naive), zone) * 60_000;
-  const offset = zoneOffsetMinutes(new Date(firstGuess), zone);
-  const instant = naive - offset * 60_000;
-  const check = zoneOffsetMinutes(new Date(instant), zone);
-  if (check !== offset) throw new RangeError(`Local time ${localDate} ${formatMinutes(minutes)} is ambiguous or missing in ${zone}.`);
-  return new Date(instant).toISOString();
+  const DAY = 86_400_000;
+  // Every offset the zone uses around this date; a local time is valid for an offset that maps back to itself.
+  const offsets = new Set([naive - DAY, naive, naive + DAY].map((probe) => zoneOffsetMinutes(new Date(probe), zone)));
+  const instants = [...offsets].map((offset) => naive - offset * 60_000).filter((instant, index, all) => all.indexOf(instant) === index);
+  const valid = instants.filter((instant) => naive - zoneOffsetMinutes(new Date(instant), zone) * 60_000 === instant);
+  if (valid.length !== 1) throw new RangeError(`Local time ${localDate} ${formatMinutes(minutes)} is ambiguous or missing in ${zone}.`);
+  return new Date(valid[0] as number).toISOString();
 }

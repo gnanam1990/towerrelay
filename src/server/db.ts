@@ -5,6 +5,15 @@ import { PGlite, type Transaction } from "@electric-sql/pglite";
 /** Anything that can run SQL: the database itself or an open transaction. */
 export type Sql = Pick<PGlite, "query" | "exec"> | Transaction;
 
+/**
+ * Runs `work` atomically. A bare database opens a transaction; an open transaction is reused,
+ * so callers compose without nesting.
+ */
+export async function withTransaction<T>(db: Sql, work: (tx: Sql) => Promise<T>): Promise<T> {
+  if ("transaction" in db && typeof db.transaction === "function") return (db as PGlite).transaction((tx) => work(tx));
+  return work(db);
+}
+
 const MIGRATIONS_DIR = path.join(process.cwd(), "db", "migrations");
 
 /** Applies every pending SQL migration in file-name order, each in its own transaction. */

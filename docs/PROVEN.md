@@ -42,7 +42,7 @@ Environment for every entry unless noted: Windows 11, Node 22.23.1, pnpm 10.34.9
 | Step | Command | Result |
 |---|---|---|
 | Red | `pnpm vitest run tests/scope.test.ts` before `domain/scope.ts`, `domain/time.ts`, `server/incidents.ts` and `server/seed.ts` existed | suite failed to load: missing modules |
-| Green | `pnpm test` | 4 files, 46 tests passed (20 topology and case tests) |
+| Green | `pnpm test` | 4 files, 50 tests passed (24 topology and case tests, including review fixes) |
 | Lint, types | `pnpm lint`, `pnpm typecheck` | clean |
 | Browser, build, audit | CI `verify` job on the PR | see PR checks |
 
@@ -51,3 +51,5 @@ Environment for every entry unless noted: Windows 11, Node 22.23.1, pnpm 10.34.9
 **Mock boundaries.** The Harbor building, map and options come from the synthetic fixture in `docs/build-pack/08-reference/fixtures/harbor.json`.
 
 **Open.** None for this module.
+
+Review follow-up on PR #3: map publication and case creation now run in one transaction (`withTransaction`), group lookup ignores inherited object keys, report links keep an append-only `report_link_event` history, and local times repeated at a fall-back clock change are refused like skipped ones. Each has a regression test.

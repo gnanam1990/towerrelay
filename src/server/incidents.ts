@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { resolveScope, ScopeError, validateTopology, type Topology } from "@/domain/scope";
 import { MINUTES_PER_DAY } from "@/domain/time";
 import { authorize, type SessionContext } from "./auth";
-import type { Sql } from "./db";
+import { withTransaction, type Sql } from "./db";
 import { AppError, badRequest, notFound } from "./errors";
 
 export type Phase = "Draft" | "Review" | "Blocked" | "Approved" | "Working" | "Paused" | "Verifying" | "Closed";
@@ -66,23 +66,25 @@ export async function publishServiceMap(
   const codes = new Set(known.rows.map((row) => row.code));
   const missing = input.units.filter((unit) => !codes.has(unit));
   if (missing.length > 0 || codes.size !== input.units.length) throw badRequest("Service map units do not match the building.");
-  await db.query("INSERT INTO service_map (building_id, service, map_version, verified_by) VALUES ($1, $2, $3, $4)", [
-    input.buildingId,
-    input.service,
-    input.mapVersion,
-    input.verifiedBy,
-  ]);
-  for (const [group, members] of Object.entries(input.groups)) {
-    for (const unit of members) {
-      await db.query("INSERT INTO service_edge (building_id, service, map_version, grp, unit_code) VALUES ($1, $2, $3, $4, $5)", [
-        input.buildingId,
-        input.service,
-        input.mapVersion,
-        group,
-        unit,
-      ]);
+  await withTransaction(db, async (tx) => {
+    await tx.query("INSERT INTO service_map (building_id, service, map_version, verified_by) VALUES ($1, $2, $3, $4)", [
+      input.buildingId,
+      input.service,
+      input.mapVersion,
+      input.verifiedBy,
+    ]);
+    for (const [group, members] of Object.entries(input.groups)) {
+      for (const unit of members) {
+        await tx.query("INSERT INTO service_edge (building_id, service, map_version, grp, unit_code) VALUES ($1, $2, $3, $4, $5)", [
+          input.buildingId,
+          input.service,
+          input.mapVersion,
+          group,
+          unit,
+        ]);
+      }
     }
-  }
+  });
 }
 
 export async function loadTopology(db: Sql, buildingId: string, service: string, mapVersion: number): Promise<Topology> {
@@ -91,7 +93,7 @@ export async function loadTopology(db: Sql, buildingId: string, service: string,
     [buildingId, service, mapVersion],
   );
   const units = await db.query<{ code: string }>("SELECT code FROM unit WHERE building_id = $1 ORDER BY floor, position", [buildingId]);
-  const groups: Record<string, string[]> = {};
+  const groups: Record<string, string[]> = Object.create(null) as Record<string, string[]>;
   for (const edge of edges.rows) (groups[edge.grp] ??= []).push(edge.unit_code);
   return { mapVersion, units: units.rows.map((row) => row.code), groups };
 }
@@ -162,7 +164,7 @@ export async function loadIncident(db: Sql, incidentId: string, options: { forUp
       windows: option.windows.map(([start, end]) => [start, end] as const),
       verifiedReturnBetween: option.verified_return,
       entries: option.entries,
-      affected: topology.groups[option.grp] ?? [],
+      affected: Object.hasOwn(topology.groups, option.grp) ? (topology.groups[option.grp] ?? []) : [],
       createdAt: option.created_at.toISOString(),
     })),
   };
@@ -186,11 +188,13 @@ export async function createIncident(
   const current = await currentMapVersion(db, buildingId, input.service);
   if (current !== input.mapVersion) throw new AppError("stale_revision", "Use the current verified map version.");
   const id = input.id ?? `inc-${randomUUID()}`;
-  await db.query(
-    "INSERT INTO incident (id, building_id, service, title, map_version, crew, local_date, phase, revision) VALUES ($1, $2, $3, $4, $5, $6, $7, 'Draft', 1)",
-    [id, buildingId, input.service, input.title, input.mapVersion, input.crew, input.localDate],
-  );
-  for (const reportId of input.reportIds) await linkReport(db, ctx, id, reportId);
+  await withTransaction(db, async (tx) => {
+    await tx.query(
+      "INSERT INTO incident (id, building_id, service, title, map_version, crew, local_date, phase, revision) VALUES ($1, $2, $3, $4, $5, $6, $7, 'Draft', 1)",
+      [id, buildingId, input.service, input.title, input.mapVersion, input.crew, input.localDate],
+    );
+    for (const reportId of input.reportIds) await linkReport(tx, ctx, id, reportId);
+  });
   return id;
 }
 
@@ -237,18 +241,19 @@ export async function linkReport(db: Sql, ctx: SessionContext, incidentId: strin
     [incidentId, reportId, scope.buildingId],
   );
   if (updated.rows.length === 0) throw notFound();
+  await db.query("INSERT INTO report_link_event (report_id, incident_id, action) VALUES ($1, $2, 'linked')", [reportId, incidentId]);
 }
 
 /** Detaches a report from its case. The report and its link history are kept for audit. */
 export async function detachReport(db: Sql, ctx: SessionContext, incidentId: string, reportId: string): Promise<void> {
   const scope = await scopedIncident(db, ctx, incidentId);
   authorize(ctx, scope, "link");
-  const updated = await db.query("UPDATE report SET detached_at = now() WHERE id = $1 AND incident_id = $2 AND building_id = $3 RETURNING id", [
-    reportId,
-    incidentId,
-    scope.buildingId,
-  ]);
+  const updated = await db.query(
+    "UPDATE report SET detached_at = now() WHERE id = $1 AND incident_id = $2 AND building_id = $3 AND detached_at IS NULL RETURNING id",
+    [reportId, incidentId, scope.buildingId],
+  );
   if (updated.rows.length === 0) throw notFound();
+  await db.query("INSERT INTO report_link_event (report_id, incident_id, action) VALUES ($1, $2, 'detached')", [reportId, incidentId]);
 }
 
 /** Positive whole-minute windows inside one day, ordered and not overlapping. */
