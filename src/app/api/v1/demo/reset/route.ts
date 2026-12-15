@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
   try {
     requireSameOrigin(request, appOrigin());
-    throttle(clientKey(request, "reset"), 6);
+    throttle(clientKey(request, "reset"), 20);
     await resetSandbox();
     return json({ ok: true });
   } catch (error) {

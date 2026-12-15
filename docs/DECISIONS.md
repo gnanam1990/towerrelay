@@ -141,3 +141,15 @@ Each entry records the date, the alternatives considered, the rationale and the 
 **Rationale.** Per-visit records keyed by approval are the smallest model that proves R09 and R10 in tests, keeps the audit append-only, and keeps household answers private.
 
 **Consequences.** Contact with a still-out home happens outside the app; the queue shows who needs a visit. A revised plan after a pause goes through the usual option, review and approval steps; the demo story does not script it, but `tests/recovery.test.ts` covers it.
+
+## D18 · 2026-12-16 · Resilience: stale screens, focus after decisions, reset budget
+
+**Context.** M09 checks R08, R11 and R12 under network loss, keyboard-only use and repeated resets.
+**Decision.**
+- A failed refresh marks the screen stale. The header then reads "Reconnecting · last synced HH:MM" instead of "Synced", polling continues while stale, and the browser's `online` event triggers an immediate refresh. The open SSE stream alone is not treated as proof that the data is current.
+- After an approval or close, focus moves to the result notice. The sheet's trigger lives inside the OpenUI panel, which re-renders for the new revision, so returning focus to it can leave focus on `<body>`.
+- The demo reset route allows 20 resets per minute in its single shared bucket (was 6), enough for a full e2e run and a live demo. Reset stays refused outside demo mode or without `DEMO_RESET_ENABLED=true`, from the route and from `scripts/demo-reset.ts` alike.
+
+**Alternatives.** Showing an offline banner from `navigator.onLine` alone: rejected, because a server restart is just as stale and `onLine` stays true. Restoring focus inside `Sheet` to a fallback element: rejected, because only the screen knows where the result appears.
+**Rationale.** A stale screen must never claim to be in sync (R11), and a keyboard user must not lose their place after the most important action (R12).
+**Consequences.** Replayed SSE events carry only a revision, so reconnecting never replays an action; the client refetches its projection.
