@@ -68,3 +68,18 @@ Review follow-up on PR #3: map publication and case creation now run in one tran
 **Mock boundaries.** Seeded grants g540, g600 and g840 for 7B are set to granted by the synthetic Harbor story.
 
 **Open.** HTTP routes, CSRF and idempotency for these writes arrive with the command pipeline in M06.
+
+## M04 · Planner (R04)
+
+| Step | Command | Result |
+|---|---|---|
+| Red | `pnpm vitest run tests/planner.test.ts tests/planner.property.test.ts` before `domain/intervals.ts` and `domain/rank.ts` existed | both suites failed to load: `Cannot find package '@/domain/intervals'` |
+| Green | `pnpm vitest run tests/planner.test.ts tests/planner.property.test.ts` | 2 files, 25 tests passed |
+| Full suite, lint, types | `pnpm test`, `pnpm lint`, `pnpm typecheck` | green, clean |
+| Browser, build, audit | CI `verify` job on the PR | see PR checks |
+
+**What this proves.** Every row of `08-reference/fixtures/cases.json` (P1–P11) yields its expected recommendation, including the blocked rows. Harbor figures hold: ALL 48 homes and 4,320 home-minutes, ONE 12 homes and 900, SPLIT 12 homes, 1,080 and a 45-minute longest outage. A cap equal to the longest outage passes. Adjacent windows merge, so they cannot evade a cap, and a split without a verified return counts the gap as outage. A missing, requested, withdrawn or foreign-crew grant leaves an option awaiting access. Malformed packages are rejected before ranking, and ties break on the stable option ID. Property runs (seeded, 1,000 cases) show that shuffled or duplicated intervals and shuffled options never change the ranking, and that no recommendation exceeds a cap.
+
+**Mock boundaries.** Pure functions; no database or model.
+
+**Open.** None for this module.
