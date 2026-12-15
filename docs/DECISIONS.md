@@ -64,3 +64,10 @@ Each entry records the date, the alternatives considered, the rationale and the 
 - **Alternatives.** Return 403 for every denial.
 - **Rationale.** A 403 confirms that the resource exists. Tenants must not learn about each other's cases.
 - **Consequences.** Clients cannot tell "absent" from "not yours", which is intended. Role actions live in one table in `src/server/auth.ts`.
+
+## D10 · 2026-12-15 · Window storage
+
+**Context.** Work windows must be compared by the planner and shown to residents in local time.
+**Alternatives.** Store UTC timestamps; store local minutes with the case date and the building's IANA zone.
+**Decision.** Store whole minutes from local midnight, end exclusive, on a single case date, with the zone read from the building. UTC instants are derived with `toUtcIso`, which refuses nonexistent or ambiguous local times.
+**Consequences.** Interval arithmetic stays integer and exact. Cases that cross midnight are out of scope for the MVP and are refused by window validation.

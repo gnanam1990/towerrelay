@@ -36,3 +36,20 @@ Environment for every entry unless noted: Windows 11, Node 22.23.1, pnpm 10.34.9
 **Mock boundaries.** Buildings, organizations and memberships are synthetic. Sessions are created through the real invite path.
 
 **Open.** Event-stream revocation end to end is exercised in M06 on top of `isSessionActive`.
+
+## M02 · Topology and cases (R02, R03)
+
+| Step | Command | Result |
+|---|---|---|
+| Red | `pnpm vitest run tests/scope.test.ts` before `domain/scope.ts`, `domain/time.ts`, `server/incidents.ts` and `server/seed.ts` existed | suite failed to load: missing modules |
+| Green | `pnpm test` | 4 files, 50 tests passed (24 topology and case tests, including review fixes) |
+| Lint, types | `pnpm lint`, `pnpm typecheck` | clean |
+| Browser, build, audit | CI `verify` job on the PR | see PR checks |
+
+**What this proves.** A service map with a duplicate unit, an empty group, an unknown unit or an unmapped unit is refused. Scope resolves only against the incident's frozen map version: a stale version returns 409 and an unknown group returns 400. Harbor seeds 48 homes; group `ALL` affects 48 and group `B` affects 12. Reports are private to their author, suggest active cases for the same service and can be linked and detached with history kept. Options are immutable, attributed to the registering technician, and refuse entries for unaffected units or at a time that is not a window start. Local windows convert to UTC in `Asia/Kolkata`; nonexistent or ambiguous local times are refused.
+
+**Mock boundaries.** The Harbor building, map and options come from the synthetic fixture in `docs/build-pack/08-reference/fixtures/harbor.json`.
+
+**Open.** None for this module.
+
+Review follow-up on PR #3: map publication and case creation now run in one transaction (`withTransaction`), group lookup ignores inherited object keys, report links keep an append-only `report_link_event` history, and local times repeated at a fall-back clock change are refused like skipped ones. Each has a regression test.
