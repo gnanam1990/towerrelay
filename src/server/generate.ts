@@ -184,11 +184,12 @@ function replayNote(context: ViewContext): { text: string; tone: Tone } {
       if (context.role === "crew") return { text: "Only plans marked Fits can be approved. Wait for the manager before starting work.", tone: "info" };
       const anyBlocked = context.allowedIds.some((id) => !context.feasibleIds.includes(id));
       return anyBlocked
-        ? { text: "The recommended plan fits every household limit. The others are blocked for the reasons below.", tone: "ok" }
+        ? { text: "The recommended plan fits every household limit. Plans that do not fit are listed below with the reason.", tone: "ok" }
         : { text: "Every offered plan fits. Review the recommended one before anyone is notified.", tone: "ok" };
     }
     case "blocked":
-      return { text: "None of the offered plans can be used yet. A new option from the crew is needed.", tone: "warn" };
+      // A plan may only be waiting for entry permission, so do not claim a new option is required.
+      return { text: "None of the offered plans can be used yet. A plan may only need entry to be allowed; otherwise ask the crew for a new option.", tone: "warn" };
     case "access": {
       const waiting = (facts?.slots ?? []).some((slot) => slot.status === "requested");
       return waiting

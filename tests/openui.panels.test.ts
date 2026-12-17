@@ -133,6 +133,18 @@ why = WhyBlocked(["ONE", "ALL"])`;
     expect(validateProgram(program, comparison).errors.join(" ")).toMatch(error);
   });
 
+  it("does not call a plan that fits blocked when several plans fit", () => {
+    const program = replayProgram({ ...comparison, feasibleIds: ["SPLIT", "ALL"] });
+    expect(program).not.toMatch(/others are blocked/i);
+    expect(program).toContain(`WhyBlocked(["ONE"])`);
+  });
+
+  it("does not demand a new option when a plan may only need entry permission", () => {
+    const program = replayProgram(blocked);
+    expect(program).toMatch(/entry/i);
+    expect(program).not.toMatch(/new option from the crew is needed/i);
+  });
+
   it.each([comparison, blocked, access, recovery, work])("builds a valid, richer replay program for $panel", (context) => {
     const program = replayProgram(context);
     expect(validateProgram(program, context)).toEqual({ ok: true, errors: [] });

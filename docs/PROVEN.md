@@ -210,6 +210,7 @@ The in-process 50-revision test keeps p95 under a 500 ms bound so it does not fl
 | Red | `pnpm exec vitest run tests/openui.panels.test.ts tests/live-model.test.ts tests/views.test.ts tests/decision-panel.test.tsx` before the implementation | 40 new tests failed: unknown `Note`/`WhyBlocked`/`WorkSteps`, no facts, no `ViewCache`, no `extractProgram`, generic `@ToAssistant`/`@OpenUrl` sections still in the prompt |
 | Green | `pnpm exec vitest run` | 19 files, 234 tests passed |
 | Review fixes | 14 more red tests for the code review's findings (visit order and completeness, titles, repeated options, cache order, 409 refresh, focus while updating), then green | 20 files, 248 tests passed |
+| PR review fixes | 2 red unit tests (replay notes) and a red e2e check (approved plan after completion), then green | 20 files, 250 tests passed; 9 e2e passed |
 | Live client | `tests/live-model.test.ts` against a local `node:http` server | request shape, fenced replies, HTTP 429, empty content, oversized body and timeout all behave as specified |
 | End to end | `pnpm build`, then `E2E_SKIP_BUILD=1 pnpm test:e2e` | 9 passed; the restoration story now runs the crew's visits through the generated `WorkSteps` panel |
 | Lint, types | `pnpm lint`, `pnpm typecheck` | clean |

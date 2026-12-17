@@ -146,20 +146,23 @@ export function CrewScreen({ incidentId }: { incidentId: string }) {
                 {message.text}
               </p>
             ) : null}
-            {finished ? null : (
-              <section className="card decision-card" aria-labelledby="plan-title">
-                <h2 id="plan-title" className="section-title">
-                  Plan in force
-                </h2>
-                <PlanStatus projection={projection} />
-                {projection.incident.phase === "Paused" ? (
-                  <p className="notice notice-error" role="status">
-                    Work is paused. Do not start the next visit until service returns and every needed entry is allowed.
-                  </p>
-                ) : null}
-                <CrewDecision view={view} projection={projection} busy={busy !== null} onAction={handleAction} onRetry={() => setAttempt((value) => value + 1)} />
-              </section>
-            )}
+            <section className="card decision-card" aria-labelledby="plan-title">
+              <h2 id="plan-title" className="section-title">
+                Plan in force
+              </h2>
+              {/* The approved plan stays visible after completion so the crew can still look up the visit times. */}
+              <PlanStatus projection={projection} />
+              {finished ? null : (
+                <>
+                  {projection.incident.phase === "Paused" ? (
+                    <p className="notice notice-error" role="status">
+                      Work is paused. Do not start the next visit until service returns and every needed entry is allowed.
+                    </p>
+                  ) : null}
+                  <CrewDecision view={view} projection={projection} busy={busy !== null} onAction={handleAction} onRetry={() => setAttempt((value) => value + 1)} />
+                </>
+              )}
+            </section>
             {finished ? (
               <section className="card" aria-labelledby="verify-title">
                 <h2 id="verify-title" className="section-title">
