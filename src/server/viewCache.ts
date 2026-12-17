@@ -4,12 +4,12 @@ const DEFAULT_MAX_ENTRIES = 200;
 const DEFAULT_FALLBACK_TTL_MS = 30_000;
 
 interface Entry {
-  readonly promise: Promise<GeneratedView>;
-  expiresAt: number;
+  readonly view: GeneratedView;
+  readonly expiresAt: number;
 }
 
 export interface ViewCacheOptions {
-  /** Oldest entries are dropped beyond this many. */
+  /** Completed results beyond this many are dropped, least recently used first. */
   readonly maxEntries?: number;
   /** A fallback is kept only briefly, so a recovered provider is asked again soon. */
   readonly fallbackTtlMs?: number;
@@ -17,12 +17,14 @@ export interface ViewCacheOptions {
 }
 
 /**
- * An in-process cache of generated panels keyed by the exact model request. It stores the
- * promise, so identical requests arriving together share one model call. Requests carry the
- * revision, so a changed case never hits an old entry.
+ * An in-process cache of generated panels keyed by the exact model request. Requests still
+ * running are held apart from the bounded results, so identical requests arriving together
+ * always share one model call. Requests carry the revision, so a changed case never hits an
+ * old entry.
  */
 export class ViewCache {
   private readonly entries = new Map<string, Entry>();
+  private readonly pending = new Map<string, Promise<GeneratedView>>();
   private readonly maxEntries: number;
   private readonly fallbackTtlMs: number;
   private readonly now: () => number;
@@ -33,8 +35,9 @@ export class ViewCache {
     this.now = options.now ?? Date.now;
   }
 
+  /** Completed results plus requests still running. */
   get size(): number {
-    return this.entries.size;
+    return this.entries.size + this.pending.size;
   }
 
   run(key: string, produce: () => Promise<GeneratedView>): Promise<GeneratedView> {
@@ -43,25 +46,27 @@ export class ViewCache {
       // Re-insert to mark it as recently used.
       this.entries.delete(key);
       this.entries.set(key, hit);
-      return hit.promise;
+      return Promise.resolve(hit.view);
     }
-    const entry: Entry = { promise: produce(), expiresAt: Number.POSITIVE_INFINITY };
-    // Delete first: Map.set on an existing key keeps its old, oldest position.
-    this.entries.delete(key);
-    this.entries.set(key, entry);
-    this.evict();
-    entry.promise.then(
+    const running = this.pending.get(key);
+    if (running) return running;
+    const promise = produce();
+    this.pending.set(key, promise);
+    promise.then(
       (view) => {
-        if (view.fallback) entry.expiresAt = this.now() + this.fallbackTtlMs;
+        this.pending.delete(key);
+        this.store(key, view);
       },
-      () => {
-        if (this.entries.get(key) === entry) this.entries.delete(key);
-      },
+      () => this.pending.delete(key),
     );
-    return entry.promise;
+    return promise;
   }
 
-  private evict(): void {
+  private store(key: string, view: GeneratedView): void {
+    const expiresAt = view.fallback ? this.now() + this.fallbackTtlMs : Number.POSITIVE_INFINITY;
+    // Delete first: Map.set on an existing key keeps its old, oldest position.
+    this.entries.delete(key);
+    this.entries.set(key, { view, expiresAt });
     while (this.entries.size > this.maxEntries) {
       const oldest = this.entries.keys().next().value;
       if (oldest === undefined) return;

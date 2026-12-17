@@ -327,7 +327,8 @@ class ProgramChecker {
     const text = typeof value === "string" ? value.trim() : "";
     if (text === "") this.fail(`${kind} needs text`);
     if (text.length > max) this.fail(`${kind} text is too long`);
-    if (/\d/.test(text)) this.fail(`${kind} text must not contain digits`);
+    // \p{N} covers every script's digits, not only ASCII, so no time or figure slips through.
+    if (/\p{N}/u.test(text)) this.fail(`${kind} text must not contain digits`);
     this.text(text);
   }
 

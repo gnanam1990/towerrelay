@@ -61,6 +61,7 @@ why = WhyBlocked(["ONE", "ALL"])`;
     ["a note over 160 characters", `note = Note("${"a".repeat(161)}", "info")`, /long/],
     ["a note with a link", `note = Note("Read www.example.com first", "info")`, /URL/],
     ["a note with an unknown tone", `note = Note("Review the plan", "panic")`, /tone|type-mismatch/],
+    ["a note with an Arabic-Indic time", `note = Note("Start at ١٠:٠٠", "info")`, /digits/],
   ])("rejects %s", (_label, line, error) => {
     const program = `root = Panel("Plans", [note, cmp])\n${line}\n${cmp}`;
     const result = validateProgram(program, comparison);
@@ -128,6 +129,8 @@ why = WhyBlocked(["ONE", "ALL"])`;
   it.each([
     ["a figure", "Save 40% on downtime", /digits/],
     ["a long title", "a".repeat(81), /long/],
+    ["an ASCII time", "Start at 10:00", /digits/],
+    ["an Arabic-Indic time", "Start at ١٠:٠٠", /digits/],
   ])("rejects a panel title with %s", (_label, title, error) => {
     const program = `root = Panel("${title}", [cmp])\n${cmp}`;
     expect(validateProgram(program, comparison).errors.join(" ")).toMatch(error);
@@ -260,6 +263,16 @@ describe("live generation", () => {
     await cache.run("c", () => view());
     await cache.run("a", regenerated);
     expect(regenerated).toHaveBeenCalledOnce();
+  });
+
+  it("never evicts a request that is still running", async () => {
+    const cache = new ViewCache({ maxEntries: 2 });
+    const pending = vi.fn(() => new Promise<GeneratedView>(() => undefined));
+    void cache.run("a", pending);
+    void cache.run("b", pending);
+    void cache.run("c", pending);
+    void cache.run("a", pending);
+    expect(pending).toHaveBeenCalledTimes(3);
   });
 
   it("forgets a request that failed so the next one runs again", async () => {
