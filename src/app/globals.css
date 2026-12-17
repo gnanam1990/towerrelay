@@ -296,6 +296,18 @@ body {
 .slot-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .slot-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
 .recovery p, .blocked p { margin: 0 0 12px; }
+.gen-note { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 16px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); font-size: 15px; }
+.gen-note-mark { flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 999px; border: 1px solid currentColor; font-size: 12px; font-weight: 700; }
+.gen-note-info { color: var(--focus); border-color: var(--focus); background: #eff4ff; }
+.gen-note-warn { color: var(--waiting); border-color: var(--waiting); background: #fffbeb; }
+.gen-note-ok { color: var(--active); border-color: var(--active); background: #f0fdfa; }
+.why-list { list-style: none; margin: 16px 0 0; padding: 12px 0 0; border-top: 1px dashed var(--line); display: grid; gap: 6px; font-size: 14px; }
+.work-state { display: block; color: var(--muted); font-size: 14px; }
+.work-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.decision-body.is-updating { opacity: 0.6; transition: opacity 120ms ease; }
+.lang-source summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+.lang-source pre { margin: 8px 0 0; padding: 12px; max-height: 240px; overflow: auto; border-radius: 12px; background: #18181b; color: #f4f4f5; font-size: 12px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+@media (prefers-reduced-motion: reduce) { .decision-body.is-updating { transition: none; } }
 
 .approval-card { border-color: var(--active); }
 .approval-card p { margin: 0; }

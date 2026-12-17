@@ -202,3 +202,20 @@ The in-process 50-revision test keeps p95 under a 500 ms bound so it does not fl
 **Mock boundaries.** None for the release check; it reads the working tree. The clean-install check ran on the development laptop, not on a separate machine.
 
 **Open, owner actions.** Recording the one-minute video, the X post and the submission form are owner actions and were not done. Live generation (S1) stays unverified without a model key. Tag `v0.1.0` after this module merges.
+
+## M11 · Live OpenUI (D19)
+
+| Step | Command | Result |
+|---|---|---|
+| Red | `pnpm exec vitest run tests/openui.panels.test.ts tests/live-model.test.ts tests/views.test.ts tests/decision-panel.test.tsx` before the implementation | 40 new tests failed: unknown `Note`/`WhyBlocked`/`WorkSteps`, no facts, no `ViewCache`, no `extractProgram`, generic `@ToAssistant`/`@OpenUrl` sections still in the prompt |
+| Green | `pnpm exec vitest run` | 19 files, 234 tests passed |
+| Review fixes | 14 more red tests for the code review's findings (visit order and completeness, titles, repeated options, cache order, 409 refresh, focus while updating), then green | 20 files, 248 tests passed |
+| Live client | `tests/live-model.test.ts` against a local `node:http` server | request shape, fenced replies, HTTP 429, empty content, oversized body and timeout all behave as specified |
+| End to end | `pnpm build`, then `E2E_SKIP_BUILD=1 pnpm test:e2e` | 9 passed; the restoration story now runs the crew's visits through the generated `WorkSteps` panel |
+| Lint, types | `pnpm lint`, `pnpm typecheck` | clean |
+
+**What is proven.** Facts reach the model only from the member's own projection (resident facts hold no limit and no unit code; crew facts hold only the masked reason). Notes cannot carry digits or links. `WhyBlocked` cannot list an option that fits. A panel has one to four blocks and exactly one primary. Identical live requests share one model call; fallbacks are retried after 30 s; a revision change still discards the result.
+
+**Mock boundaries.** The model is a stub or a local HTTP server. No call reached the real Thesys endpoint.
+
+**Open, owner actions.** Run live mode once with a free key (`GENERATION_MODE=live`, `THESYS_API_KEY`, `MODEL_NAME=google/gemini-3.6-flash-free`) and record the result here before claiming live generation in the video or post.

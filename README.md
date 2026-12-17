@@ -26,11 +26,12 @@ The story in the demo, all on one synthetic case:
 
 ## How OpenUI is used
 
-- `src/ui/library.tsx` defines an OpenUI component library with [`@openuidev/react-lang`](https://www.npmjs.com/package/@openuidev/react-lang): `Panel`, `PlanComparison`, `SlotPicker`, `RecoveryCheck` and `NoOptions`. Figures come from the host's projection, never from the generated program.
-- `src/server/generate.ts` produces an OpenUI Lang program for each person's decision panel at each revision. It validates every program with `@openuidev/lang-core` before rendering: only library components, only the IDs and actions the role may use, at most 40 nodes, depth 6 and 12,000 characters.
+- `src/ui/library.tsx` defines an OpenUI component library with [`@openuidev/react-lang`](https://www.npmjs.com/package/@openuidev/react-lang): `Panel`, `Note`, `PlanComparison`, `WhyBlocked`, `SlotPicker`, `RecoveryCheck`, `NoOptions` and `WorkSteps`. Figures come from the host's projection, never from the generated program.
+- `src/server/generate.ts` produces an OpenUI Lang program for each person's decision panel at each revision. It validates every program with `@openuidev/lang-core` before rendering: only library components, only the IDs and actions the role may use, one to four blocks with exactly one primary decision, notes without digits or links, at most 40 nodes, depth 6 and 12,000 characters.
 - **Replay mode (the default and what the demo uses).** The program is built from the current case by a deterministic generator and validated by the same checks. The panel is labelled "Replay layout · live data": the layout is replayed, every figure is live.
-- **Live mode.** With `GENERATION_MODE=live`, a model key and a model name, the server asks an OpenAI-compatible `/chat/completions` endpoint (Thesys by default) for the program, using the library's grammar as the system prompt. Invalid output, a timeout or an error falls back to replay, and a result for an old revision is discarded. The panel then reads "Generated live · live data".
-- Actions from the panel (`Review`, `PickSlot`, `OpenCheck`, `RequestOptions`) go back to the host, which runs them through one authorized write path. The generated program can never write by itself.
+- **Live mode.** With `GENERATION_MODE=live`, a model key and a model name, the server asks an OpenAI-compatible `/chat/completions` endpoint (Thesys by default) for the program, using the library's grammar as the system prompt. The request carries the references and actions the role may use plus role-safe facts from that person's own projection (option labels, visit counts and fit, their own visit windows), never another household's limit or unit. The model chooses which blocks to show, their order and a short note. Identical requests for the same revision share one model call, and a fallback is retried after 30 seconds. Invalid output, a timeout or an error falls back to replay, and a result for an old revision is discarded. The panel then reads "Generated live · live data".
+- Every panel has a "View OpenUI Lang" disclosure that shows the exact program being rendered.
+- Actions from the panel (`Review`, `PickSlot`, `OpenCheck`, `RequestOptions`, and `Work` for the crew's visit steps) go back to the host, which runs them through one authorized write path. The generated program can never write by itself.
 
 ## Quick start
 
@@ -63,6 +64,7 @@ To start the story again, use **Reset this sandbox** on the seat page.
 | `PGLITE_DATA_DIR` | empty | Empty keeps the database in memory. A folder path persists it. |
 | `GENERATION_MODE` | `replay` | `live` asks the model endpoint and falls back to replay on any failure. |
 | `THESYS_API_KEY`, `MODEL_BASE_URL`, `MODEL_NAME`, `MODEL_TIMEOUT_MS` | empty, Thesys, empty, 8000 | Only used in live mode. The key stays on the server; `pnpm check:env` refuses any secret exposed with a `NEXT_PUBLIC_` prefix. |
+| `TRUST_PROXY` | `false` | `true` only behind a proxy you control that sets `X-Forwarded-For`. Otherwise anonymous rate limits ignore forwarding headers. |
 
 Never commit a filled `.env` file. `.gitignore` excludes every `.env*` except the example.
 
@@ -112,7 +114,7 @@ Pinned in `package.json` and `pnpm-lock.yaml`:
 
 ## Limitations
 
-- **Live generation is unverified.** No model key was available while building, so every recorded run uses replay mode. Live mode is implemented and unit-tested against a stub provider (valid output, invalid output, provider failure, stale revision), but it has not been run against the real Thesys endpoint.
+- **Live generation is unverified.** No model key was available while building, so every recorded run uses replay mode. Live mode is implemented and tested against a stub provider and a local HTTP server (valid, fenced, invalid and oversized output, provider errors, timeouts, stale revisions, shared calls), but it has not been run against the real Thesys endpoint. To try it, set `GENERATION_MODE=live`, `THESYS_API_KEY` and `MODEL_NAME` (for example `google/gemini-3.6-flash-free`).
 - **One synthetic building and case.** The demo seeds Harbor House with one water-valve case and three technician-authorized options. There is no admin screen for creating buildings or cases; `createBuilding` and the invite flow exist in code and tests.
 - **Single process.** PGlite and the event bus live in one Node.js process, so the app does not scale horizontally as is. A multi-instance deployment would need hosted PostgreSQL and a shared event channel.
 - **No notifications outside the app.** Notices are recorded and shown in the app. There is no email, SMS or push delivery.

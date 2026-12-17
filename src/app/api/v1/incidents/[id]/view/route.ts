@@ -2,7 +2,7 @@ import { z } from "zod/v4";
 import { appDb } from "@/server/app";
 import { readEnv, readModelKey } from "@/server/env";
 import { AppError } from "@/server/errors";
-import { createLiveModel, generateView } from "@/server/generate";
+import { createLiveModel, generateView, ViewCache } from "@/server/generate";
 import { appOrigin, errorResponse, json, readJson, requireSession, requireWriteOrigin, throttle } from "@/server/http";
 import { readProjection } from "@/server/projection";
 import { incidentId, type IdParams } from "@/server/routes";
@@ -11,6 +11,9 @@ import { buildViewContext } from "@/server/views";
 export const dynamic = "force-dynamic";
 
 const body = z.object({ revision: z.number().int().min(0) }).strict();
+
+/** One process, one cache: reloads and every tab on the same revision share a single model call. */
+const views = new ViewCache();
 
 /** Read only. Returns a validated OpenUI program for the member's current decision, or 204 when there is none. */
 export async function POST(request: Request, context: IdParams) {
@@ -34,6 +37,8 @@ export async function POST(request: Request, context: IdParams) {
     const view = await generateView(viewContext, {
       mode: live ? "live" : "replay",
       live,
+      cache: views,
+      cacheScope: id,
       currentRevision: async () => (await readProjection(db, ctx, id)).incident.revision,
     });
     const { fallback, ...output } = view;

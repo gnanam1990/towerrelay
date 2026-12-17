@@ -1,8 +1,10 @@
 import type { CaseProjection } from "@/server/projection";
+import { visitId, visitOrdinal } from "@/server/views";
 import type { HostData } from "@/ui/library";
 
 export const BLOCKED_ID = "blocked";
 export const CHECK_ID = "check";
+export { visitId, visitOrdinal };
 
 const REJECTION_TEXT: Readonly<Record<string, string>> = {
   cap_exceeded: "exceed a private household limit",
@@ -36,11 +38,16 @@ export function hostData(projection: CaseProjection, answered = false): HostData
     ]),
   );
   const slots = Object.fromEntries((projection.home?.grants ?? []).map((grant) => [grant.ref, { id: grant.ref, window: grant.window, status: grant.status }]));
+  const visits = Object.fromEntries(
+    (projection.work?.windows ?? []).map((window) => [visitId(window.ordinal), { id: visitId(window.ordinal), ordinal: window.ordinal, window: window.window, state: window.state }]),
+  );
   return {
     options,
     slots,
     checks: { [CHECK_ID]: { id: CHECK_ID, question: `Is ${projection.incident.service} back in your home?`, answered } },
     blocked: { [BLOCKED_ID]: { id: BLOCKED_ID, summary: blockedSummary(projection) } },
+    visits,
+    workPaused: projection.incident.phase === "Paused",
   };
 }
 

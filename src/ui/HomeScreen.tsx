@@ -75,7 +75,8 @@ function Schedule({ home, projection }: { home: HomeView; projection: CaseProjec
 /** A household's single-column view: only their own home, schedule, private limit and entry visits. */
 export function HomeScreen({ incidentId }: { incidentId: string }) {
   const { projection, state, lastSync, live, refresh } = useCase(SEAT, incidentId);
-  const view = useDecisionView(SEAT, incidentId, projection?.incident.revision ?? null);
+  const [attempt, setAttempt] = useState(0);
+  const view = useDecisionView(SEAT, incidentId, projection?.incident.revision ?? null, { attempt, onConflict: refresh });
   const [slot, setSlot] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -170,8 +171,16 @@ export function HomeScreen({ incidentId }: { incidentId: string }) {
                   : "The crew has finished. The case stays open until every affected home answers."
                 : "The crew needs 15 minutes inside your home for each visit. Each answer is separate."}
             </p>
-            <DecisionPanel view={view.view} host={hostData(projection, home.recovery.status !== null)} onAction={handleAction} />
+            <DecisionPanel view={view.view} host={hostData(projection, home.recovery.status !== null)} onAction={handleAction} updating={view.stale} />
+            {view.fallback ? <p className="muted small">The live layout was unavailable, so the replay layout is shown.</p> : null}
           </section>
+        ) : view.kind === "error" ? (
+          <p role="alert" className="notice notice-error">
+            {view.message}{" "}
+            <button type="button" className="pill pill-quiet" onClick={() => setAttempt((value) => value + 1)}>
+              Retry
+            </button>
+          </p>
         ) : null}
         {DURING.includes(projection.incident.phase) || AFTER.includes(projection.incident.phase) ? null : (
           <PrivateLimit key={home.unitCode} current={home.limitMinutes} onConfirm={saveLimit} />
