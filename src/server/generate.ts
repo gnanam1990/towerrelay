@@ -1,35 +1,77 @@
 import { createParser } from "@openuidev/lang-core";
 import { z } from "zod/v4";
-import { ACTION_NAMES, decisionSpec } from "@/ui/spec";
+import { ACTION_NAMES, DECISION_ACTIONS, decisionSpec, NOTE_TONES } from "@/ui/spec";
 import { AppError } from "./errors";
+import type { ViewCache } from "./viewCache";
+
+export { ViewCache } from "./viewCache";
 
 /** The contract preamble from 08-reference/generation.md, prepended to the generated library grammar. */
 export const SYSTEM_PREAMBLE =
   "You arrange one decision panel for the supplied role and revision. Emit only a valid OpenUI Lang program in the provided grammar. " +
-  "Use PlanComparison for comparison, SlotPicker for access, RecoveryCheck for recovery and NoOptions for blocked. " +
-  "Use only the exact references and actions present in the request. Put the primary decision first. " +
+  "Use PlanComparison for comparison, SlotPicker for access, RecoveryCheck for recovery, NoOptions for blocked and WorkSteps for work. " +
+  "Use only the exact references and actions present in the request. Put the block that matters most to this person first. " +
   "Use one root, no URLs, no HTML, no inline code, no new actions and no free-text descriptions of people. " +
   "Never invent figures or decisions. If the request cannot be rendered, return an empty result so the host can fall back.";
 
 export const MAX_PROGRAM_CHARS = 12_000;
 const MAX_NODES = 40;
 const MAX_DEPTH = 6;
+const MAX_BLOCKS = 4;
+const MAX_NOTE_CHARS = 160;
+const MAX_TITLE_CHARS = 80;
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+const factText = (max: number) => z.string().max(max);
+
+/** Role-safe facts about each reference, taken from the member's own authorized projection. */
+const factsSchema = z
+  .object({
+    phase: factText(32),
+    options: z
+      .array(
+        z
+          .object({
+            id: z.string().regex(ID),
+            label: factText(64),
+            visits: z.number().int().min(0),
+            longestMinutes: z.number().int().min(0),
+            homes: z.number().int().min(0),
+            fits: z.boolean(),
+            reason: factText(120),
+          })
+          .strict(),
+      )
+      .max(12)
+      .optional(),
+    slots: z
+      .array(z.object({ id: z.string().regex(ID), window: factText(64), status: z.enum(["requested", "granted", "withdrawn"]) }).strict())
+      .max(12)
+      .optional(),
+    visits: z
+      .array(z.object({ id: z.string().regex(ID), window: factText(64), state: z.enum(["pending", "started", "restored", "failed"]) }).strict())
+      .max(12)
+      .optional(),
+    answered: z.boolean().optional(),
+  })
+  .strict();
 
 const viewInputSchema = z
   .object({
     revision: z.number().int().min(0),
-    panel: z.enum(["comparison", "access", "recovery", "blocked"]),
+    panel: z.enum(["comparison", "access", "recovery", "blocked", "work"]),
     role: z.enum(["resident", "manager", "crew"]),
     allowedIds: z.array(z.string().regex(ID)).max(12).refine((ids) => new Set(ids).size === ids.length, "IDs must be unique"),
     actions: z
-      .array(z.enum(["review", "pickSlot", "openCheck", "requestOptions"]))
+      .array(z.enum(["review", "pickSlot", "openCheck", "requestOptions", "work"]))
       .max(4)
       .refine((actions) => new Set(actions).size === actions.length, "Actions must be unique"),
+    facts: factsSchema.optional(),
   })
   .strict();
 
 export type ViewInput = z.infer<typeof viewInputSchema>;
+export type ViewFacts = z.infer<typeof factsSchema>;
 export type Panel = ViewInput["panel"];
 export type ViewActionKey = ViewInput["actions"][number];
 
@@ -61,22 +103,55 @@ export function parseViewInput(raw: unknown): ViewInput {
   return viewInputSchema.parse(raw);
 }
 
+/** Library sections written for chat UIs (buttons, links, charts) that this library cannot render. */
+const GENERIC_ACTION_SECTION = /## Action — Button Behavior[\s\S]*?(?=## Hoisting)/;
+const GENERIC_CHOICE_RULE = /^- Choose components that best represent the content.*$/m;
+const GENERIC_ACTION_HINT = /^Props typed `ActionExpression`.*$/m;
+
+function actionSection(): string {
+  const lines = DECISION_ACTIONS.map((entry) => `- @${entry.name}(${Object.keys(entry.params.shape).join(", ")}) — ${entry.description}`);
+  return [
+    "## Actions",
+    "",
+    'An action prop takes exactly one @step with exactly one reference from the request, for example @Review("SPLIT"). Steps only open a host step; the host does every write.',
+    "",
+    ...lines,
+    "",
+    "",
+  ].join("\n");
+}
+
 export function systemPrompt(): string {
-  return decisionSpec.prompt({
+  const generated = decisionSpec.prompt({
     preamble: SYSTEM_PREAMBLE,
     additionalRules: [
       "The request lists allowedIds in host order; the first ID is the host's primary decision.",
+      "The request's facts describe each reference. Use them to choose the title, which blocks to show, their order and the Note, but never copy figures, times or unit codes into text.",
+      "A Panel holds one to four blocks: exactly one primary decision for its panel, at most one Note, and in a comparison at most one WhyBlocked listing only options that do not fit.",
       "Every action argument must be one of the allowedIds and every action must be listed in actions.",
-      "Never use @ToAssistant or @OpenUrl.",
+      "Never use @ToAssistant or @OpenUrl, and never use components that are not listed above.",
     ],
   });
+  return generated
+    .replace(GENERIC_ACTION_HINT, "Props typed `ActionExpression` take exactly one @step from the Actions section.")
+    .replace(GENERIC_ACTION_SECTION, actionSection())
+    .replace(GENERIC_CHOICE_RULE, "- Choose the blocks that best fit this person's decision right now.");
 }
 
+const PRIMARY: Readonly<Record<Panel, string>> = {
+  comparison: "PlanComparison",
+  access: "SlotPicker",
+  recovery: "RecoveryCheck",
+  blocked: "NoOptions",
+  work: "WorkSteps",
+};
+
 const PANEL_COMPONENTS: Readonly<Record<Panel, readonly string[]>> = {
-  comparison: ["Panel", "PlanComparison"],
-  access: ["Panel", "SlotPicker"],
-  recovery: ["Panel", "RecoveryCheck"],
-  blocked: ["Panel", "NoOptions"],
+  comparison: ["Panel", "Note", "PlanComparison", "WhyBlocked"],
+  access: ["Panel", "Note", "SlotPicker"],
+  recovery: ["Panel", "Note", "RecoveryCheck"],
+  blocked: ["Panel", "Note", "NoOptions"],
+  work: ["Panel", "Note", "WorkSteps"],
 };
 
 const ACTION_BY_KEY: Readonly<Record<ViewActionKey, (typeof ACTION_NAMES)[number]>> = {
@@ -84,6 +159,7 @@ const ACTION_BY_KEY: Readonly<Record<ViewActionKey, (typeof ACTION_NAMES)[number
   pickSlot: "PickSlot",
   openCheck: "OpenCheck",
   requestOptions: "RequestOptions",
+  work: "Work",
 };
 
 const TITLES: Readonly<Record<Panel, string>> = {
@@ -91,34 +167,83 @@ const TITLES: Readonly<Record<Panel, string>> = {
   access: "Visits that need your answer",
   recovery: "Is your water back?",
   blocked: "No authorized plan fits",
+  work: "Today's visits",
 };
 
 function lang(value: string): string {
   return JSON.stringify(value);
 }
 
-/**
- * The deterministic program used in replay mode and as the fallback. It carries only references;
- * every figure is bound by host components.
- */
-export function replayProgram(context: ViewContext): string {
+type Tone = (typeof NOTE_TONES)[number];
+
+/** The note the replay layout shows. Plain guidance from the facts, never a figure. */
+function replayNote(context: ViewContext): { text: string; tone: Tone } {
+  const facts = context.facts;
+  switch (context.panel) {
+    case "comparison": {
+      if (context.role === "crew") return { text: "Only plans marked Fits can be approved. Wait for the manager before starting work.", tone: "info" };
+      const anyBlocked = context.allowedIds.some((id) => !context.feasibleIds.includes(id));
+      return anyBlocked
+        ? { text: "The recommended plan fits every household limit. Plans that do not fit are listed below with the reason.", tone: "ok" }
+        : { text: "Every offered plan fits. Review the recommended one before anyone is notified.", tone: "ok" };
+    }
+    case "blocked":
+      // A plan may only be waiting for entry permission, so do not claim a new option is required.
+      return { text: "None of the offered plans can be used yet. A plan may only need entry to be allowed; otherwise ask the crew for a new option.", tone: "warn" };
+    case "access": {
+      const waiting = (facts?.slots ?? []).some((slot) => slot.status === "requested");
+      return waiting
+        ? { text: "The crew is waiting for your answer. Each visit is a separate answer you can change later.", tone: "info" }
+        : { text: "You have answered every visit. You can still change an answer.", tone: "ok" };
+    }
+    case "recovery":
+      return facts?.answered
+        ? { text: "Thank you for answering. Tell us again if anything changes.", tone: "ok" }
+        : { text: "The case stays open until every affected home answers.", tone: "info" };
+    case "work":
+      return facts?.phase === "Paused"
+        ? { text: "Work is paused. Record the return of service before the next visit starts.", tone: "warn" }
+        : { text: "Start each visit only after the previous one has service back.", tone: "info" };
+  }
+}
+
+function primaryBlock(context: ViewContext): string {
   const has = (key: ViewActionKey) => context.actions.includes(key);
   const ids = context.allowedIds;
   const first = ids[0] ?? "";
-  const head = `root = Panel(${lang(TITLES[context.panel])}, [main])`;
   switch (context.panel) {
     case "comparison": {
       const recommended = ids.find((id) => context.feasibleIds.includes(id)) ?? first;
       const review = has("review") && context.feasibleIds.includes(recommended) ? `, @Review(${lang(recommended)})` : "";
-      return `${head}\nmain = PlanComparison([${ids.map(lang).join(", ")}], ${lang(recommended)}${review})`;
+      return `PlanComparison([${ids.map(lang).join(", ")}], ${lang(recommended)}${review})`;
     }
     case "access":
-      return `${head}\nmain = SlotPicker([${ids.map(lang).join(", ")}]${has("pickSlot") && first ? `, @PickSlot(${lang(first)})` : ""})`;
+      return `SlotPicker([${ids.map(lang).join(", ")}]${has("pickSlot") && first ? `, @PickSlot(${lang(first)})` : ""})`;
     case "recovery":
-      return `${head}\nmain = RecoveryCheck(${lang(first)}${has("openCheck") ? `, @OpenCheck(${lang(first)})` : ""})`;
+      return `RecoveryCheck(${lang(first)}${has("openCheck") ? `, @OpenCheck(${lang(first)})` : ""})`;
     case "blocked":
-      return `${head}\nmain = NoOptions(${lang(first)}${has("requestOptions") ? `, @RequestOptions(${lang(first)})` : ""})`;
+      return `NoOptions(${lang(first)}${has("requestOptions") ? `, @RequestOptions(${lang(first)})` : ""})`;
+    case "work": {
+      const next = (context.facts?.visits ?? []).find((visit) => visit.state !== "restored")?.id ?? ids[ids.length - 1] ?? "";
+      return `WorkSteps([${ids.map(lang).join(", ")}]${has("work") && next ? `, @Work(${lang(next)})` : ""})`;
+    }
   }
+}
+
+/**
+ * The deterministic program used in replay mode and as the fallback. It carries only references
+ * and fixed guidance; every figure is bound by host components.
+ */
+export function replayProgram(context: ViewContext): string {
+  const note = replayNote(context);
+  const blocked = context.panel === "comparison" ? context.allowedIds.filter((id) => !context.feasibleIds.includes(id)) : [];
+  const blocks = ["note", "main", ...(blocked.length > 0 ? ["why"] : [])];
+  return [
+    `root = Panel(${lang(TITLES[context.panel])}, [${blocks.join(", ")}])`,
+    `note = Note(${lang(note.text)}, ${lang(note.tone)})`,
+    `main = ${primaryBlock(context)}`,
+    ...(blocked.length > 0 ? [`why = WhyBlocked([${blocked.map(lang).join(", ")}])`] : []),
+  ].join("\n");
 }
 
 const URL_PATTERN = /(\w+:\/\/|www\.|javascript:|data:|<\s*\/?\s*[a-z])/i;
@@ -185,15 +310,60 @@ class ProgramChecker {
   private ids(value: unknown, field: string): void {
     const ids = Array.isArray(value) ? value : [];
     if (ids.length === 0) this.fail(`${field} needs at least one reference`);
+    if (new Set(ids).size !== ids.length) this.fail(`${field} lists a reference twice`);
     ids.forEach((id) => this.ref(id, field));
   }
 
-  private component(node: ElementNode): void {
+  /** Lists where leaving one out would hide a decision must hold every reference, in host order. */
+  private allIds(value: unknown, field: string, what: string): void {
+    this.ids(value, field);
+    const ids = Array.isArray(value) ? value : [];
+    const complete = ids.length === this.context.allowedIds.length && ids.every((id, index) => id === this.context.allowedIds[index]);
+    if (!complete) this.fail(`${field} must list every ${what} in order`);
+  }
+
+  /** Short plain text the model may write. Figures stay with host components. */
+  private plainText(value: unknown, kind: string, max: number): void {
+    const text = typeof value === "string" ? value.trim() : "";
+    if (text === "") this.fail(`${kind} needs text`);
+    if (text.length > max) this.fail(`${kind} text is too long`);
+    // \p{N} covers every script's digits, not only ASCII, so no time or figure slips through.
+    if (/\p{N}/u.test(text)) this.fail(`${kind} text must not contain digits`);
+    this.text(text);
+  }
+
+  private note(props: Record<string, unknown>): void {
+    this.plainText(props.text, "note", MAX_NOTE_CHARS);
+    const tone = props.tone;
+    if (tone !== undefined && tone !== null && !(NOTE_TONES as readonly unknown[]).includes(tone)) this.fail("note tone is unknown");
+  }
+
+  private whyBlocked(props: Record<string, unknown>): void {
+    this.ids(props.optionIds, "optionIds");
+    const ids = Array.isArray(props.optionIds) ? props.optionIds : [];
+    if (ids.some((id) => typeof id === "string" && this.context.feasibleIds.includes(id))) this.fail("WhyBlocked lists an option that fits");
+  }
+
+  private panel(props: Record<string, unknown>, depth: number): void {
+    if (depth !== 1) this.fail("Panel must be the root");
+    this.plainText(props.title, "title", MAX_TITLE_CHARS);
+    const blocks = Array.isArray(props.blocks) ? props.blocks.filter(isElement) : [];
+    if (blocks.length === 0 || blocks.length > MAX_BLOCKS) this.fail(`a panel holds one to ${MAX_BLOCKS} blocks`);
+    const primary = PRIMARY[this.context.panel];
+    if (blocks.filter((block) => block.typeName === primary).length !== 1) this.fail(`a panel needs exactly one primary ${primary}`);
+    if (blocks.filter((block) => block.typeName === "Note").length > 1) this.fail("a panel holds at most one Note");
+    if (blocks.filter((block) => block.typeName === "WhyBlocked").length > 1) this.fail("a panel holds at most one WhyBlocked");
+  }
+
+  private component(node: ElementNode, depth: number): void {
     const props = node.props ?? {};
     const asId = (value: unknown) => (typeof value === "string" ? value : null);
     switch (node.typeName) {
       case "Panel":
-        this.text(props.title);
+        this.panel(props, depth);
+        break;
+      case "Note":
+        this.note(props);
         break;
       case "PlanComparison":
         this.ids(props.optionIds, "optionIds");
@@ -203,8 +373,11 @@ class ProgramChecker {
         }
         this.optionalAction(props, "onReview", "Review", asId(props.recommended));
         break;
+      case "WhyBlocked":
+        this.whyBlocked(props);
+        break;
       case "SlotPicker":
-        this.ids(props.slotIds, "slotIds");
+        this.allIds(props.slotIds, "slotIds", "slot");
         this.optionalAction(props, "onPick", "PickSlot", null);
         break;
       case "RecoveryCheck":
@@ -214,6 +387,12 @@ class ProgramChecker {
       case "NoOptions":
         this.ref(props.blockedId, "blockedId");
         this.optionalAction(props, "onRequest", "RequestOptions", asId(props.blockedId));
+        break;
+      case "WorkSteps":
+        this.allIds(props.visitIds, "visitIds", "visit");
+        // Without its action the crew would see visits but no way to record work.
+        if (this.actions.has("Work") && (props.onWork === undefined || props.onWork === null)) this.fail("WorkSteps needs its Work action");
+        this.optionalAction(props, "onWork", "Work", null);
         break;
       default:
         this.fail(`unknown component ${node.typeName}`);
@@ -238,7 +417,7 @@ class ProgramChecker {
     if (!PANEL_COMPONENTS[this.context.panel].includes(value.typeName)) {
       this.fail(`component ${value.typeName} is not allowed in a ${this.context.panel} panel`);
     }
-    this.component(value);
+    this.component(value, depth);
     for (const child of Object.values(value.props ?? {})) this.visit(child, depth + 1);
   }
 }
@@ -271,6 +450,10 @@ export interface GenerateDeps {
   readonly live?: LiveModel;
   /** Reads the case revision again after generation; a change discards the result. */
   readonly currentRevision: () => Promise<number>;
+  /** Shares one model call between identical requests. Only used in live mode. */
+  readonly cache?: ViewCache;
+  /** Separates cache entries per case, for example the incident ID. */
+  readonly cacheScope?: string;
 }
 
 function toInput(context: ViewContext): ViewInput {
@@ -280,28 +463,42 @@ function toInput(context: ViewContext): ViewInput {
     role: context.role,
     allowedIds: [...context.allowedIds],
     actions: [...context.actions],
+    ...(context.facts ? { facts: context.facts } : {}),
   });
 }
 
 /** One model call at most. Invalid or failed live output falls back to the labelled replay program. */
+async function produceView(context: ViewContext, input: ViewInput, live: LiveModel | undefined): Promise<GeneratedView> {
+  const replay: GeneratedView = { revision: input.revision, panel: input.panel, program: replayProgram(context), mode: "replay" };
+  if (!live) return replay;
+  let program: string;
+  try {
+    program = await live(systemPrompt(), JSON.stringify(input));
+  } catch {
+    return { ...replay, fallback: "provider_unavailable" };
+  }
+  return validateProgram(program, context).ok ? { ...replay, program, mode: "live" } : { ...replay, fallback: "invalid_output" };
+}
+
 export async function generateView(context: ViewContext, deps: GenerateDeps): Promise<GeneratedView> {
   const input = toInput(context);
-  let view: GeneratedView = { revision: input.revision, panel: input.panel, program: replayProgram(context), mode: "replay" };
-  if (deps.mode === "live" && deps.live) {
-    let program: string | null = null;
-    try {
-      program = await deps.live(systemPrompt(), JSON.stringify(input));
-    } catch {
-      view = { ...view, fallback: "provider_unavailable" };
-    }
-    if (program !== null) {
-      view = validateProgram(program, context).ok ? { ...view, program, mode: "live" } : { ...view, fallback: "invalid_output" };
-    }
-  }
+  const live = deps.mode === "live" ? deps.live : undefined;
+  const cache = live ? deps.cache : undefined;
+  // The key holds everything the result depends on, so two members share an entry only when
+  // their requests are identical.
+  const key = `${deps.cacheScope ?? ""}|${JSON.stringify(input)}|${context.feasibleIds.join(",")}`;
+  const view = cache ? await cache.run(key, () => produceView(context, input, live)) : await produceView(context, input, live);
   if ((await deps.currentRevision()) !== input.revision) {
     throw new AppError("stale_revision", "The case changed while the panel was prepared. Load the latest revision.");
   }
   return view;
+}
+
+/** Takes the first fenced block when the model wrapped its program, otherwise the whole reply. */
+export function extractProgram(content: string): string {
+  const fenced = /```[^\n`]*\n([\s\S]*?)```/.exec(content);
+  if (fenced?.[1] !== undefined) return fenced[1].trim();
+  return content.replace(/^\s*```[^\n`]*\n/, "").trim();
 }
 
 /** An OpenAI-compatible chat completion, bounded in time and size, with no tools and no retries. */
@@ -321,6 +518,6 @@ export function createLiveModel(options: { baseUrl: string; model: string; apiKe
     const body = JSON.parse(raw) as { choices?: { message?: { content?: unknown } }[] };
     const content = body.choices?.[0]?.message?.content;
     if (typeof content !== "string") throw new Error("provider returned no program");
-    return content.replace(/^```[a-z]*\n?|```\s*$/g, "").trim();
+    return extractProgram(content);
   };
 }

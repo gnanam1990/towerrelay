@@ -34,7 +34,7 @@ Each entry records the date, the alternatives considered, the rationale and the 
 
 - **Decision.** Default to `GENERATION_MODE=replay`.
 - **Alternatives.** Require a live model key to run the app.
-- **Rationale.** No Thesys/OpenUI key is configured on the build machine and the owner ruled out paid services. Replay builds a validated OpenUI program for the current case and renders it with the real OpenUI renderer and real actions, labelled "Recorded layout · live data" (fallback F2 in the feasibility notes).
+- **Rationale.** No Thesys/OpenUI key is configured on the build machine and the owner ruled out paid services. Replay builds a validated OpenUI program for the current case and renders it with the real OpenUI renderer and real actions, labelled "Replay layout · live data" (fallback F2 in the feasibility notes, which called it "Recorded layout").
 - **Consequences.** S1 (live model access) stays open until someone runs live mode with a key. The UI never claims live generation in replay mode.
 
 ## D06 · 2026-12-15 · Session secrets
@@ -153,3 +153,26 @@ Each entry records the date, the alternatives considered, the rationale and the 
 **Alternatives.** Showing an offline banner from `navigator.onLine` alone: rejected, because a server restart is just as stale and `onLine` stays true. Restoring focus inside `Sheet` to a fallback element: rejected, because only the screen knows where the result appears.
 **Rationale.** A stale screen must never claim to be in sync (R11), and a keyboard user must not lose their place after the most important action (R12).
 **Consequences.** Replayed SSE events carry only a revision, so reconnecting never replays an action; the client refetches its projection.
+
+## D19 · 2026-12-17 · Live mode the model can actually shape
+
+**Context.** Live mode sent the model opaque IDs only, so it could do little more than copy the replay layout, and the crew screen had no OpenUI at all.
+**Decision.**
+- The view request carries optional role-safe `facts` built from the member's own projection: option labels, visit counts, longest visit, homes and fit (the crew sees the masked reason it already sees), a resident's own visit windows and status, and the crew's own visits. A strict schema bounds every field.
+- Three new library blocks: `Note` (one sentence, no digits, no links, tone info/warn/ok), `WhyBlocked` (only options that do not fit; the host supplies the reasons) and `WorkSteps` (the crew's visits; the host decides which single step each visit allows). A panel holds one to four blocks with exactly one primary.
+- The crew gets a `work` panel once a plan is approved. `Work` actions carry a visit reference and a step, and go through the same `/work` command and domain rules as before.
+- The system prompt drops the SDK's generic chat sections (`@ToAssistant`, `@OpenUrl`, buttons, charts) and lists only this library's actions.
+- An in-process cache keyed by incident and the exact request shares one model call between tabs and reloads; a fallback expires after 30 s so a recovered provider is asked again. The model's reply may be wrapped in a code fence; the first fenced block is used.
+- While a newer revision loads, the last panel stays visible, read-only and marked "Updating…". Every panel shows its OpenUI Lang source.
+
+**Alternatives.** Sending the raw projection: rejected, it holds figures the model could copy and identifiers it does not need. Letting the model write free text with figures: rejected, figures must stay bound to host data. Keeping the crew's hand-written work log: rejected, it left one role outside OpenUI.
+**Rationale.** The model needs to know what each reference means to arrange a useful panel, and digit-free notes plus host-bound figures keep it unable to leak a limit or unit code.
+**Consequences.** Live mode remains unverified against the real endpoint until the owner supplies a key. The cache is per process, like the rest of the app.
+- Follow-up from the code review:
+  - `WorkSteps` and `SlotPicker` must list every reference in host order without repeats, and `WorkSteps` must carry its `Work` action when work is offered. `WorkSteps` also orders visits from host data, so a reordered list cannot move the next step.
+  - Panel titles follow the note rules: no digits, 80 characters at most.
+  - No option may be listed twice.
+  - The cache moves a regenerated entry to the newest position.
+  - A 409 from the view endpoint makes the screen fetch the current case instead of waiting for the stream.
+  - The crew and home screens offer Retry when the panel fails to load.
+  - While updating, the panel ignores actions but stays focusable (no `inert`), so keyboard users keep their place.

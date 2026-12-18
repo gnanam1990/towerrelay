@@ -60,7 +60,7 @@ function WorkSummary({ projection }: { projection: CaseProjection }) {
 export function ManagerScreen({ incidentId }: Props) {
   const { projection, state, lastSync, live, refresh } = useCase(SEAT, incidentId);
   const [attempt, setAttempt] = useState(0);
-  const view = useDecisionView(SEAT, incidentId, projection?.incident.revision ?? null, attempt);
+  const view = useDecisionView(SEAT, incidentId, projection?.incident.revision ?? null, { attempt, onConflict: refresh });
   const [reviewing, setReviewing] = useState<ChoiceView | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
@@ -156,18 +156,13 @@ export function ManagerScreen({ incidentId }: Props) {
                 {notice.text}
               </p>
             ) : null}
-            {projection.recovery ? (
-              <FollowUp recovery={projection.recovery} closed={projection.incident.phase === "Closed"} busy={busy} onClose={closeCase} />
-            ) : null}
-            <ApprovalCard projection={projection} />
-            {projection.work && !projection.recovery ? <WorkSummary projection={projection} /> : null}
             {view.kind === "none" && !["Draft", "Review", "Blocked", "Paused"].includes(projection.incident.phase) ? null : (
-            <section className="card" aria-labelledby="compare-title">
+            <section className="card decision-card" aria-labelledby="compare-title">
               <h2 id="compare-title" className="sr-only">
                 Decision
               </h2>
               {view.kind === "ready" ? (
-                <DecisionPanel view={view.view} host={hostData(projection)} onAction={handleAction} />
+                <DecisionPanel view={view.view} host={hostData(projection)} onAction={handleAction} updating={view.stale} />
               ) : view.kind === "none" ? (
                 <p className="muted">Waiting for the crew to offer options.</p>
               ) : view.kind === "error" ? (
@@ -183,6 +178,11 @@ export function ManagerScreen({ incidentId }: Props) {
               {view.kind === "ready" && view.fallback ? <p className="muted small">The live layout was unavailable, so the replay layout is shown.</p> : null}
             </section>
             )}
+            {projection.recovery ? (
+              <FollowUp recovery={projection.recovery} closed={projection.incident.phase === "Closed"} busy={busy} onClose={closeCase} />
+            ) : null}
+            <ApprovalCard projection={projection} />
+            {projection.work && !projection.recovery ? <WorkSummary projection={projection} /> : null}
           </div>
         </div>
       </main>

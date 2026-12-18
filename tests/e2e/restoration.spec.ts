@@ -59,6 +59,8 @@ test("the Harbor House story: withdrawal, LATE, ordered work, 10 of 12, close at
   await crew.getByRole("button", { name: "Service returned" }).click();
   await crew.getByRole("button", { name: "Mark the job complete" }).click();
   await expect(crew.getByRole("heading", { name: "Job complete" })).toBeVisible();
+  // The approved plan stays on the crew screen after completion, so the visit times can still be looked up.
+  await expect(crew.getByText("✓ Approved")).toBeVisible();
 
   for (let floor = 1; floor <= 11; floor += 1) {
     if (floor === 9) continue;
